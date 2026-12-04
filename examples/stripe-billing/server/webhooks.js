@@ -57,8 +57,9 @@ export function stripeWebhook(req, res) {
 async function processRenewal(event) {
   // Read the invoice fresh: the event payload may be stale by the time it is delivered.
   const invoice = await stripe.invoices.retrieve(event.data.object.id);
-  // The first invoice is paid through the browser route and the PAYMENT.STATUS webhook. Charging
-  // the stored token here too would take the first payment twice.
+  // The first invoice is paid by the first-payment flow (the browser route or the PAYMENT.STATUS
+  // webhook), which captures the checkout payment. Charging the stored token here too would take
+  // the first payment twice.
   if (invoice.billing_reason === 'subscription_create') {
     console.log(
       'renewal skipped',
@@ -143,7 +144,7 @@ export function primerWebhook(req, res) {
     // not. A retry with the same Stripe idempotency keys would replay a saved failure.
     if (classifyPayment(event.payment).classification === 'approved')
       console.error(
-        `STRANDED payment ${event.payment.id} for invoice ${event.payment.orderId}: report it to Stripe by hand, or refund it in Primer.`,
+        `STRANDED payment ${event.payment.id} for order ${event.payment.orderId}: finish it in Stripe by hand (a renewal is reported to the invoice, a first payment needs its subscription created), or refund it in Primer.`,
       );
     console.error(
       'primer webhook failed',

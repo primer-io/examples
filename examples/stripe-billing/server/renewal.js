@@ -82,6 +82,9 @@ export async function handleRenewal(invoice, eventId) {
     return;
   }
 
+  // Primer needs the customerId the token was vaulted under, which is not always the Stripe id.
+  const customerId = await billing.primerCustomerIdFor(invoice);
+
   let payment;
   try {
     payment = await primer.createPayment({
@@ -89,7 +92,7 @@ export async function handleRenewal(invoice, eventId) {
       invoiceId: invoice.id,
       amount: invoice.amount_remaining,
       currency: invoice.currency.toUpperCase(),
-      customerId: invoice.customer,
+      customerId,
       subscriptionId: billing.invoiceSubscriptionId(invoice),
       // Our own counter, not Stripe's attempt_count: that only rises on automatic retries,
       // so a manual retry would reuse the key and Primer would refuse it.

@@ -14,10 +14,10 @@ export const stripe = new Stripe(config.stripeSecretKey, {
 // Metadata key on the custom payment method that holds the Primer vaulted token.
 export const PRIMER_TOKEN_KEY = 'primer_payment_method_token';
 
-// Writes that report a payment or attach a payment method are keyed on the Primer payment id
-// (`recordReportedAttempt` on invoice and attempt), so the browser, a webhook and a redelivery
-// can all report the same payment safely. The metadata markers and the signup creates are not
-// keyed.
+// Sign-up writes (test clock, customer, payment method, subscription, report) are keyed on the
+// Primer payment id (`recordReportedAttempt` on invoice and attempt), so the browser, a webhook
+// and a redelivery can all complete the same payment safely. Stripe keeps a key for 24 hours.
+// The metadata markers are not keyed.
 // An empty part would give keys like `cpm:undefined` that collide across customers, so refuse it.
 const idem = (prefix, ...parts) => {
   if (parts.some((part) => part === undefined || part === null || part === ''))
@@ -58,72 +58,141 @@ export async function whenClockIdle(write) {
 const idOf = (value) => (typeof value === 'string' ? value : value?.id);
 
 // Accounts with Billing automations (which this integration needs) can't attach an existing
-// customer to a test clock, so the customer is created on the clock.
-async function createTestClock() {
-  const clock = await stripe.testHelpers.testClocks.create({
-    frozen_time: Math.floor(Date.now() / 1000),
-    name: 'Primer Stripe Billing example',
-  });
+// customer to a test clock, so the customer is created on the clock. The clock is created after
+// the first payment is authorized, like everything else in Stripe. frozen_time is the Primer
+// payment time, so every run for one payment sends identical parameters to the keyed request.
+async function createTestClock(primerPaymentId, at) {
+  const clock = await stripe.testHelpers.testClocks.create(
+    {
+      frozen_time: at,
+      name: 'Primer Stripe Billing example',
+    },
+    idem('clock', primerPaymentId),
+  );
   return clock.id;
 }
 
-// payment_behavior default_incomplete leaves an open invoice. Its amount_due includes tax and
-// proration, and is what Primer must charge.
-export async function createCustomerAndSubscription(email) {
-  const customer = await stripe.customers.create({
-    email,
-    ...(config.stripeUseTestClock && { test_clock: await createTestClock() }),
+// The subscription is previewed and created from the same items, so the preview's amount_due is
+// what the subscription's first invoice will ask for. The price comes from config, never the
+// browser. Anything else that changes the amount (a discount, a quantity, a tax address) belongs
+// here too, so the preview and the subscription cannot drift apart.
+const subscriptionItems = (priceId) => [{ price: priceId }];
+
+// What the first invoice will cost, without creating a customer, subscription or invoice. Its
+// amount_due includes tax and proration, and is what Primer must charge.
+export async function previewFirstInvoice() {
+  const preview = await stripe.invoices.createPreview({
+    subscription_details: { items: subscriptionItems(config.stripePriceId) },
   });
-  const subscription = await stripe.subscriptions.create({
-    customer: customer.id,
-    items: [{ price: config.stripePriceId }],
-    payment_behavior: 'default_incomplete',
-    payment_settings: { save_default_payment_method: 'on_subscription' },
-    expand: ['latest_invoice'],
-  });
-  const invoice = subscription.latest_invoice;
   return {
-    subscriptionId: subscription.id,
-    customerId: customer.id,
-    invoiceId: invoice.id,
-    amountDue: invoice.amount_due, // minor units, passed to Primer unchanged
-    currency: invoice.currency.toUpperCase(), // Stripe is lowercase, Primer is uppercase
+    priceId: config.stripePriceId,
+    amountDue: preview.amount_due, // minor units, passed to Primer unchanged
+    currency: preview.currency.toUpperCase(), // Stripe is lowercase, Primer is uppercase
+    description: preview.lines.data[0]?.description || 'Subscription',
   };
 }
 
-// Stripe is the only store, so state is read back from it on every request.
-// Returns null when the subscription does not exist.
-export async function loadSubscription(subscriptionId) {
-  try {
-    const sub = await stripe.subscriptions.retrieve(subscriptionId, {
-      expand: ['latest_invoice', 'customer'],
-    });
-    const invoice = sub.latest_invoice;
-    return {
-      subscriptionId: sub.id,
-      status: sub.status,
-      // Stripe's 23-hour window for the first payment runs from here.
-      created: sub.created,
-      customerId: sub.customer.id,
-      email: sub.customer.email,
-      invoiceId: invoice.id,
-      amountDue: invoice.amount_due,
-      currency: invoice.currency.toUpperCase(),
-      priceId: sub.items.data[0].price.id,
-      description: invoice.lines.data[0]?.description || 'Subscription',
-    };
-  } catch (err) {
-    if (err.code === 'resource_missing') return null;
-    throw err;
-  }
+// The Stripe customer is created only after Primer authorized the first payment. The Primer
+// customer id is kept in metadata, because renewals send it to Primer with the vaulted token.
+// Keyed on the Primer payment id, so the browser route and the Primer webhook create one customer.
+// The key lasts 24 hours, so primer_order_id lets a later run find the customer instead.
+export async function createCustomer({
+  email,
+  primerCustomerId,
+  primerOrderId,
+  primerPaymentId,
+  at,
+}) {
+  return stripe.customers.create(
+    {
+      email,
+      metadata: {
+        primer_customer_id: primerCustomerId,
+        primer_order_id: primerOrderId,
+        primer_payment_id: primerPaymentId,
+      },
+      ...(config.stripeUseTestClock && {
+        test_clock: await createTestClock(primerPaymentId, at),
+      }),
+    },
+    idem('customer', primerPaymentId),
+  );
 }
 
-// Creates the custom payment method holding the Primer token, attaches it to the customer, and
-// makes it the subscription default. Stripe then asks us to collect each renewal, rather than
-// trying to collect it itself.
+// The customers a sign-up already created for this order. Customer search can lag a minute or so
+// behind a write, so this backs up the idempotency keys and does not replace them. orderId is
+// checked against a strict pattern by the caller, so it is safe in the query.
+export async function findCustomersForOrder(orderId) {
+  const found = await stripe.customers.search({
+    query: `metadata['primer_order_id']:'${orderId}'`,
+    limit: 10,
+  });
+  return found.data;
+}
+
+// Keeps the first invoice and the payment that owns the sign-up on the customer. latest_invoice
+// turns into the renewal invoice after the first renewal, and a customer reused after a run died
+// before creating its subscription still names the earlier payment. Same values on every run.
+export function recordFirstInvoice(customerId, invoiceId, primerPaymentId) {
+  return stripe.customers.update(customerId, {
+    metadata: {
+      primer_first_invoice_id: invoiceId,
+      primer_payment_id: primerPaymentId,
+    },
+  });
+}
+
+// The invoice that opened the subscription. Customers made before primer_first_invoice_id
+// existed fall back to the subscription's own subscription_create invoice.
+export async function firstInvoiceIdFor(customer, subscription) {
+  if (customer.metadata?.primer_first_invoice_id)
+    return customer.metadata.primer_first_invoice_id;
+  const invoices = await stripe.invoices.list({
+    subscription: subscription.id,
+    limit: 100,
+  });
+  return (
+    invoices.data.find((i) => i.billing_reason === 'subscription_create')?.id ||
+    null
+  );
+}
+
+// The subscription created for a customer, with its latest invoice, or null.
+export async function findSubscriptionForCustomer(customerId) {
+  const found = await stripe.subscriptions.list({
+    customer: customerId,
+    status: 'all',
+    limit: 1,
+    expand: ['data.latest_invoice'],
+  });
+  return found.data[0] || null;
+}
+
+// Same inputs as the preview. payment_behavior default_incomplete leaves an open invoice, which
+// the first payment report then pays. The custom payment method is the default from the start,
+// so Stripe asks us to collect each renewal rather than trying to collect it itself.
+export async function createSubscription({
+  customerId,
+  paymentMethodId,
+  priceId,
+  primerPaymentId,
+}) {
+  const subscription = await stripe.subscriptions.create(
+    {
+      customer: customerId,
+      items: subscriptionItems(priceId),
+      default_payment_method: paymentMethodId,
+      payment_behavior: 'default_incomplete',
+      expand: ['latest_invoice'],
+    },
+    idem('subscription', primerPaymentId),
+  );
+  return { subscription, invoice: subscription.latest_invoice };
+}
+
+// Creates the custom payment method holding the Primer token and attaches it to the customer.
 export async function attachPrimerPaymentMethod({
   customerId,
-  subscriptionId,
   primerToken,
   card,
   primerPaymentId,
@@ -147,16 +216,12 @@ export async function attachPrimerPaymentMethod({
     { customer: customerId },
     idem('attach-pm', primerPaymentId),
   );
-  await stripe.subscriptions.update(
-    subscriptionId,
-    { default_payment_method: paymentMethod.id },
-    idem('sub-default', primerPaymentId),
-  );
   return paymentMethod;
 }
 
 // Reports the first payment and attaches it to the invoice, which pays the invoice and
-// activates the subscription. It must happen within 23 hours of creating the subscription.
+// activates the subscription. It must happen within 23 hours of creating the subscription, which
+// the sign-up does in the same request.
 export async function reportFirstPayment({
   invoiceId,
   customerId,
@@ -394,4 +459,16 @@ export async function resolveInvoicePaymentMethod(invoice) {
   const customer = await stripe.customers.retrieve(idOf(invoice.customer));
   const customerPm = idOf(customer.invoice_settings?.default_payment_method);
   return customerPm ? stripe.paymentMethods.retrieve(customerPm) : null;
+}
+
+// The customer id Primer holds the vaulted token under. Sign-up stores it on the Stripe customer
+// as primer_customer_id. A subscription created before that change was vaulted under the Stripe
+// customer id, so that is the fallback.
+export async function primerCustomerIdFor(invoice) {
+  const stripeCustomerId = idOf(invoice.customer);
+  const customer =
+    typeof invoice.customer === 'object' && invoice.customer
+      ? invoice.customer
+      : await stripe.customers.retrieve(stripeCustomerId);
+  return customer.metadata?.primer_customer_id || stripeCustomerId;
 }

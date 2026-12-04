@@ -74,21 +74,25 @@ const COUNTRY_BY_CURRENCY = {
   AUD: 'AU',
 };
 
-// Client session for the first payment. The amount is Stripe's amount_due, never the browser's.
-// customerId is required for vaulting. firstPaymentReason Recurring tells the processor the
-// card is stored for scheduled merchant-initiated payments, where the processor supports it.
+// Client session for the first payment. The amount is the Stripe preview's amount_due, never the
+// browser's. Nothing exists in Stripe yet, so orderId and customerId are our own ids. customerId
+// is required for vaulting. firstPaymentReason Recurring tells the processor the card is stored
+// for scheduled merchant-initiated payments, where the processor supports it.
+//
+// The metadata is how the sign-up finishes: it is read back from the payment (GET /payments/{id})
+// once the shopper has paid, so nothing is kept on the server or taken from the browser.
 export function createClientSession({
-  invoiceId,
-  subscriptionId,
+  orderId,
   customerId,
   email,
   amount,
   currency,
   priceId,
   description,
+  signupFlow,
 }) {
   return request('POST', '/client-session', {
-    orderId: invoiceId, // one Primer order per Stripe invoice
+    orderId,
     amount,
     currencyCode: currency,
     customerId,
@@ -105,14 +109,56 @@ export function createClientSession({
       lineItems: [{ itemId: priceId, description, amount, quantity: 1 }],
     },
     metadata: {
-      stripeSubscriptionId: subscriptionId,
-      stripeInvoiceId: invoiceId,
+      signupFlow,
+      stripePriceId: priceId,
+      email,
     },
   });
 }
 
 export function getPayment(paymentId) {
   return request('GET', `/payments/${encodeURIComponent(paymentId)}`);
+}
+
+// Every payment Primer has for an order. Needs the transactions:read scope.
+export async function listPaymentsForOrder(orderId) {
+  const res = await request(
+    'GET',
+    `/payments?orderId=${encodeURIComponent(orderId)}`,
+  );
+  // Filter again: the list must hold this order's payments only.
+  return (res?.data || []).filter((payment) => payment.orderId === orderId);
+}
+
+// The first payment is authorized at checkout and captured once the Stripe subscription exists.
+// Each call has an idempotency key, so the browser route and the webhook can't act twice.
+export function capturePayment(paymentId, amount) {
+  return request(
+    'POST',
+    `/payments/${encodeURIComponent(paymentId)}/capture`,
+    { amount, final: true },
+    `capture:${paymentId}`,
+  );
+}
+
+// Releases an authorization that was never captured.
+export function cancelPayment(paymentId, reason) {
+  return request(
+    'POST',
+    `/payments/${encodeURIComponent(paymentId)}/cancel`,
+    { reason },
+    `cancel:${paymentId}`,
+  );
+}
+
+// Returns money that was already captured, for a payment that can't become a subscription.
+export function refundPayment(paymentId, amount, reason) {
+  return request(
+    'POST',
+    `/payments/${encodeURIComponent(paymentId)}/refund`,
+    { amount, reason },
+    `refund:${paymentId}`,
+  );
 }
 
 // The multi-use token and card details of the instrument the first payment vaulted.

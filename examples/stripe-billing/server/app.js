@@ -1,10 +1,17 @@
 // The Express app: routes, validation and static files. index.js starts it, and `npm run check`
 // imports it, so broken wiring fails there.
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { completeFirstPayment } from './first-payment.js';
+import {
+  checkOrderLookup,
+  completeFirstPayment,
+  customerIdForOrder,
+  isOrderId,
+  SIGNUP_FLOW,
+} from './first-payment.js';
 import { HttpError } from './http-error.js';
 import * as primer from './primer.js';
 import * as billing from './stripe.js';
@@ -41,6 +48,10 @@ const requireId = (value, prefix, name) => {
   }
   return value;
 };
+const requireOrderId = (value) => {
+  if (!isOrderId(value)) throw new HttpError(400, 'orderId is invalid.');
+  return value;
+};
 const requireEmail = (value) => {
   if (
     typeof value !== 'string' ||
@@ -52,68 +63,64 @@ const requireEmail = (value) => {
   return value;
 };
 
-// Step 1. Create the customer and subscription first: the invoice Stripe opens says how much
-// Primer must charge. The price comes from config, never from the browser.
+// Step 1. Preview the first invoice. Stripe prices it (tax and proration included), and nothing
+// is created in Stripe: no customer, subscription or invoice. The price comes from config,
+// never from the browser. The order id is ours, made now because there is no Stripe id yet.
 app.post('/api/subscribe', async (req, res) => {
-  const email = requireEmail(req.body?.email);
-  const sub = await billing.createCustomerAndSubscription(email);
+  requireEmail(req.body?.email);
+  const preview = await billing.previewFirstInvoice();
+  const orderId = `order_${randomUUID()}`;
   console.log(
-    'subscription created',
-    sub.subscriptionId,
-    sub.amountDue,
-    sub.currency,
+    'invoice previewed',
+    orderId,
+    preview.amountDue,
+    preview.currency,
   );
-  res.json(sub);
+  res.json({
+    orderId,
+    amountDue: preview.amountDue,
+    currency: preview.currency,
+  });
 });
 
-// Step 2. Client session for the first payment. The amount is Stripe's, and the Primer
-// customerId is the Stripe customer id, so the vault and the billing engine agree on who it is.
+// Step 2. Client session for the first payment. The server previews again, so the amount is
+// Stripe's and not the browser's. The Primer customerId is `cust_` plus the order's uuid; once
+// the payment is authorized it is also stored on the Stripe customer as primer_customer_id.
 app.post('/api/client-session', async (req, res) => {
-  const subscriptionId = requireId(
-    req.body?.subscriptionId,
-    'sub_',
-    'subscriptionId',
-  );
-  const sub = await billing.loadSubscription(subscriptionId);
-  if (!sub) throw new HttpError(400, 'Unknown subscription.');
-  if (sub.status !== 'incomplete')
-    throw new HttpError(
-      409,
-      `The subscription is ${sub.status}, not waiting for a first payment.`,
-    );
+  const orderId = requireOrderId(req.body?.orderId);
+  const email = requireEmail(req.body?.email);
+  await checkOrderLookup(orderId);
+  const preview = await billing.previewFirstInvoice();
 
   const session = await primer.createClientSession({
-    invoiceId: sub.invoiceId,
-    subscriptionId: sub.subscriptionId,
-    customerId: sub.customerId,
-    email: sub.email,
-    amount: sub.amountDue,
-    currency: sub.currency,
-    priceId: sub.priceId,
-    description: sub.description,
+    orderId,
+    customerId: customerIdForOrder(orderId),
+    email,
+    amount: preview.amountDue,
+    currency: preview.currency,
+    priceId: preview.priceId,
+    description: preview.description,
+    signupFlow: SIGNUP_FLOW,
   });
   res.json({
     clientToken: session.clientToken,
-    amount: sub.amountDue,
-    currency: sub.currency,
-    invoiceId: sub.invoiceId,
+    amount: preview.amountDue,
+    currency: preview.currency,
+    orderId,
   });
 });
 
-// Step 3. Primer took the first payment. Link the vaulted card to the customer, report the payment.
+// Step 3. The shopper paid: Primer authorized the card and vaulted it. Create the Stripe
+// customer and subscription, capture the payment and report it.
 app.post('/api/payment-complete', async (req, res) => {
-  const subscriptionId = requireId(
-    req.body?.subscriptionId,
-    'sub_',
-    'subscriptionId',
-  );
+  const orderId = requireOrderId(req.body?.orderId);
   const primerPaymentId = requireId(
     req.body?.primerPaymentId,
     '',
     'primerPaymentId',
   );
   try {
-    res.json(await completeFirstPayment(subscriptionId, primerPaymentId));
+    res.json(await completeFirstPayment(orderId, primerPaymentId));
   } catch (err) {
     if (err instanceof HttpError) throw err;
     // The shopper has already paid in Primer, so the generic "please try again" would send them
@@ -121,8 +128,8 @@ app.post('/api/payment-complete', async (req, res) => {
     console.error(
       'STRANDED? Primer payment',
       primerPaymentId,
-      'subscription',
-      subscriptionId,
+      'order',
+      orderId,
       err.message,
       JSON.stringify(err.body || err.raw || {}),
     );

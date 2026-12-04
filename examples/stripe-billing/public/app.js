@@ -1,6 +1,6 @@
 // Browser half of the example. The server owns every Stripe call and every
-// secret. This page only creates the subscription, shows Primer Checkout and
-// tells the server when the shopper has paid.
+// secret. This page only asks for the first invoice's price, shows Primer Checkout and
+// tells the server when the shopper has paid. Stripe has no customer or subscription until then.
 import { loadPrimer } from '/vendor/primer-js/primer-loader.js';
 
 const form = document.getElementById('subscribe-form');
@@ -68,34 +68,34 @@ loadPrimer();
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  // One request at a time. A second click must not create a second subscription.
+  // One request at a time. A second click must not mount a second checkout.
   button.disabled = true;
-  let step = pending('Creating the subscription…');
+  const email = emailInput.value;
+  let step = pending('Previewing the first invoice…');
   try {
-    const subscription = await postJson('/api/subscribe', {
-      email: emailInput.value,
-    });
-    const amount = formatMoney(subscription.amountDue, subscription.currency);
+    const preview = await postJson('/api/subscribe', { email });
+    const amount = formatMoney(preview.amountDue, preview.currency);
     step.done(
-      `Subscription ${subscription.subscriptionId} created, first invoice ${subscription.invoiceId} for ${amount}`,
+      `First invoice previewed: ${amount}. Nothing is created in Stripe yet.`,
     );
     order.textContent = `First invoice: ${amount}`;
     order.hidden = false;
 
     step = pending('Creating the checkout session…');
     const session = await postJson('/api/client-session', {
-      subscriptionId: subscription.subscriptionId,
+      orderId: preview.orderId,
+      email,
     });
     step.done('Checkout session created');
-    mountCheckout(session.clientToken, subscription.subscriptionId);
-    // The button stays disabled: the subscription exists and is being paid.
+    mountCheckout(session.clientToken, preview.orderId);
+    // The button stays disabled: the checkout is mounted and waiting for the payment.
   } catch (error) {
     step.done(error.message, true);
     button.disabled = false;
   }
 });
 
-function mountCheckout(clientToken, subscriptionId) {
+function mountCheckout(clientToken, orderId) {
   const checkout = document.createElement('primer-checkout');
   checkout.setAttribute('client-token', clientToken);
   // Options are a property, not an attribute.
@@ -103,7 +103,7 @@ function mountCheckout(clientToken, subscriptionId) {
     locale: 'en-US',
     // Enable only cards for this checkout in the Primer Dashboard. The page sets no
     // `redirect.returnUrl`, so Primer Checkout fails to start if a redirect method is enabled,
-    // and a redirect would return to a page that no longer holds the subscription id.
+    // and a redirect would return to a page that no longer holds the order id.
     // This is a first payment, so there are no saved cards to offer. The card
     // is vaulted by the client session, not by this option (not confirmed in Primer's docs; the
     // server refuses to report a payment whose card was not vaulted).
@@ -136,16 +136,20 @@ function mountCheckout(clientToken, subscriptionId) {
     reported.add(primerPaymentId);
     log(`Primer payment ${primerPaymentId} succeeded`);
 
-    // The subscription stays "incomplete" until the server reports this
-    // payment to Stripe. Primer succeeding is not enough.
-    const step = pending('Confirming the payment with Stripe…');
+    // The card is authorized, not charged. The server creates the subscription, captures the
+    // payment and reports it to Stripe. Primer succeeding is not enough.
+    const step = pending(
+      'Creating the subscription and confirming the payment…',
+    );
     try {
       const result = await postJson('/api/payment-complete', {
-        subscriptionId,
+        orderId,
         primerPaymentId,
       });
       if (result.outcome === 'ACTIVE') {
-        step.done('Reported to Stripe: subscription is active');
+        step.done(
+          `Reported to Stripe: subscription ${result.subscriptionId} is active`,
+        );
       } else if (result.outcome === 'PENDING') {
         step.done(
           result.message ||

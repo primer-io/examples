@@ -2,18 +2,22 @@
 // Primer's guide says to wait for this webhook before reporting it to Stripe. Two payments can
 // be waiting on it:
 //
-// - a renewal that handleRenewal parked behind primer_pending_payment_id. This is the
-//   webhook's main job.
-// - the first payment, when /api/payment-complete saw PENDING, failed or never arrived. The
-//   browser usually finishes it, so this only steps in after a delay if the subscription is
-//   still incomplete.
+// - a renewal that handleRenewal parked behind primer_pending_payment_id. Its orderId is a
+//   Stripe invoice id. This is the webhook's main job.
+// - the first payment, when /api/payment-complete saw PENDING, failed or never arrived. Its
+//   orderId is our own `order_<uuid>`, and nothing exists in Stripe until it is completed. The
+//   browser usually finishes it, so this steps in after a delay.
 //
 // Anything else is left alone. Where money may be stranded, it is logged for a person.
-import { completeFirstPayment } from './first-payment.js';
+import {
+  completeFirstPayment,
+  isOrderId,
+  SIGNUP_FLOW,
+} from './first-payment.js';
 import * as primer from './primer.js';
 import * as billing from './stripe.js';
 
-// Gives the browser's /api/payment-complete time to report the first payment itself.
+// Gives the browser's /api/payment-complete time to finish the first payment itself.
 const FIRST_PAYMENT_DELAY_MS = 10_000;
 
 // How long an alarm waits for a concurrent path to finish before deciding something is stuck.
@@ -25,11 +29,15 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function handlePaymentStatus(payment) {
   const invoiceId = payment.orderId;
-  // orderId is a Stripe invoice id for every payment this example makes. A shared Primer
-  // account can send other payments here too.
+  if (isOrderId(invoiceId)) {
+    await handleFirstPaymentStatus(payment);
+    return;
+  }
+  // Every other payment this example makes has a Stripe invoice id as its orderId. A shared
+  // Primer account can send other payments here too.
   if (typeof invoiceId !== 'string' || !invoiceId.startsWith('in_')) {
     console.log(
-      'primer webhook ignored: orderId is not a Stripe invoice',
+      'primer webhook ignored: orderId is neither an order nor a Stripe invoice',
       invoiceId,
       payment.id,
     );
@@ -114,20 +122,11 @@ export async function handlePaymentStatus(payment) {
     return;
   }
 
-  const subscriptionId = billing.invoiceSubscriptionId(invoice);
-  const sub = subscriptionId
-    ? await billing.loadSubscription(subscriptionId)
-    : null;
-  if (sub?.status === 'incomplete' && sub.invoiceId === invoice.id) {
-    await completeWaitingFirstPayment(sub, payment);
-    return;
-  }
-
   if (approved) {
     await alarmIfStuck(
       invoice,
       payment,
-      'is approved but matches no pending or first payment; report it by hand',
+      'is approved but matches no pending renewal; report it by hand',
     );
   } else {
     console.log(
@@ -168,26 +167,44 @@ async function alarmIfStuck(invoice, payment, problem) {
     );
 }
 
-// Give the browser path time to finish, then act only if the subscription is still incomplete.
-async function completeWaitingFirstPayment(sub, payment) {
-  if (await billing.isPaymentReported(sub.invoiceId, payment.id)) {
+// The first payment, still waiting for its Stripe customer and subscription. Primer sends an
+// event per status change (AUTHORIZED, then SETTLING and SETTLED after the capture), and
+// completion is safe to repeat: its Stripe writes are keyed on the payment id and a capture that
+// was already sent is recognized. A decline or PENDING creates nothing.
+async function handleFirstPaymentStatus(payment) {
+  const verdict = primer.classifyPayment(payment);
+  if (verdict.classification !== 'approved') {
     console.log(
       'primer webhook: first payment',
       payment.id,
-      'was already reported',
+      'is',
+      verdict.classification,
+      'nothing created',
     );
     return;
   }
+  // A shared Primer account can have other `order_` payments. Completion reads the metadata from
+  // Primer itself, so this only keeps another flow's payment from being logged as stranded. A
+  // payment of this flow goes through even if its price is no longer the configured one, so
+  // completion can release it when the browser is closed.
+  if (
+    (await primer.getPayment(payment.id)).metadata?.signupFlow !== SIGNUP_FLOW
+  ) {
+    console.log(
+      'primer webhook ignored: payment',
+      payment.id,
+      'is not a first payment of this example',
+    );
+    return;
+  }
+  // Give the browser's /api/payment-complete time to finish first.
   await sleep(FIRST_PAYMENT_DELAY_MS);
-  // completeFirstPayment loads the subscription again. If it is no longer incomplete, nothing is
-  // written: it returns when the browser already reported the payment, and otherwise throws and
-  // the caller logs.
-  const result = await completeFirstPayment(sub.subscriptionId, payment.id);
+  const result = await completeFirstPayment(payment.orderId, payment.id);
   console.log(
     'primer webhook first payment',
     payment.id,
-    'invoice',
-    sub.invoiceId,
+    'order',
+    payment.orderId,
     result.outcome,
   );
 }

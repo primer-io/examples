@@ -55,7 +55,7 @@ async function request(method, path, body, idempotencyKey) {
   return parsed;
 }
 
-// approvalMode MANUAL pauses the payment after the card is tokenized, until
+// mode MANUAL pauses the payment after the card is tokenized, until
 // the backend calls approve or resolve.
 export async function createClientSession({
   orderId,
@@ -65,7 +65,7 @@ export async function createClientSession({
   countryCode,
 }) {
   const session = await request('POST', '/client-session', {
-    approvalMode: 'MANUAL',
+    mode: 'MANUAL',
     orderId,
     customerId, // identifies the shopper to Primer
     amount,

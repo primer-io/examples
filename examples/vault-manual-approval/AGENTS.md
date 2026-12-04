@@ -16,7 +16,7 @@ Use this when adapting or porting the example. Sandbox only: `server/config.js` 
 ## Rules to keep
 
 1. Amount and currency come from the server, never the browser.
-2. The client session sets `approvalMode: "MANUAL"` and a `customerId`. As of November 2026, some Vault docs pages show the field as `mode`. The API field is `approvalMode`.
+2. The client session sets `mode: "MANUAL"` and a `customerId`.
 3. De-duplicate `primer:payment-approval-required` on `paymentAttemptId`. The SDK can emit it more than once per attempt.
 4. Send only the token string to your backend.
 5. Build the proxy body by string concatenation. Encoding the body breaks the `{{token.FIELD}}` placeholders.

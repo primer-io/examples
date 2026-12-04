@@ -1,10 +1,10 @@
 # Primer Vault: decide on the backend how each payment is processed
 
-Primer Checkout collects the card and Primer tokenizes it. `approvalMode: "MANUAL"` pauses the payment. Your backend then decides per payment: process it with your own processor (Stripe in this example) through Primer's PCI proxy and report the outcome, or approve it so your Primer Workflow processes it. Your servers never touch raw card data.
+Primer Checkout collects the card and Primer tokenizes it. `mode: "MANUAL"` pauses the payment. Your backend then decides per payment: process it with your own processor (Stripe in this example) through Primer's PCI proxy and report the outcome, or approve it so your Primer Workflow processes it. Your servers never touch raw card data.
 
 ## How it works
 
-1. `server/primer.js` creates a client session with `approvalMode: "MANUAL"`, a `customerId` and `vaultOnSuccess`.
+1. `server/primer.js` creates a client session with `mode: "MANUAL"`, a `customerId` and `vaultOnSuccess`.
 2. `public/app.js` mounts `<primer-checkout>`. After the shopper submits the card, Primer tokenizes it and the SDK emits `primer:payment-approval-required` with a `paymentAttemptId` and a payment method token.
 3. The browser sends the `paymentAttemptId` and the payment method token string to `POST /api/decide` in `server/index.js`.
 4. `server/decide.js` returns `stripe` or `primer`. Your routing rule goes here.
@@ -19,7 +19,7 @@ sequenceDiagram
     participant X as Primer proxy
     participant T as Stripe
     B->>S: POST /api/client-session
-    S->>P: POST /client-session (approvalMode MANUAL)
+    S->>P: POST /client-session (mode MANUAL)
     P-->>S: clientToken
     S-->>B: clientToken
     Note over B: Shopper pays, card is tokenized

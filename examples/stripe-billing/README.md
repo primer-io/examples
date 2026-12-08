@@ -95,8 +95,6 @@ For renewals, set `STRIPE_USE_TEST_CLOCK=1`, restart the server, then subscribe 
 
 ## What a successful run looks like
 
-![The example page after a first payment. Under "First invoice: £19.00" it shows "Payment received. The server is confirming it with Stripe; see What happened below." The What happened list reads: first invoice previewed, checkout session created, mounting checkout, checkout ready, Primer payment succeeded, and "Reported to Stripe: subscription sub_… is active".](docs/successful-run.png)
-
 After a first payment, the "What happened" list on the page reads:
 
 ```text

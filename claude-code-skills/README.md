@@ -54,7 +54,7 @@ Skills are packaged knowledge bases that AI coding assistants can reference whil
 
 ### primer-android-checkout
 
-**Version:** 1.4.0
+**Version:** 1.5.0
 
 **What it includes:**
 
@@ -126,6 +126,26 @@ Do you have access to the Primer <web components|iOS checkout|Android checkout> 
 The assistant should confirm it has access to the skill documentation.
 
 ## Version History
+
+### v1.5.0 (2026-11-25)
+
+- **primer-android-checkout:** re-pinned from `3.0.0-beta.8` to `3.0.0-beta.9`, which changed the
+  API the skill documents
+  - `PrimerCardFormController.updatePhoneNumber` is removed: the card form has no phone field, and
+    the autofill note no longer lists one
+  - `PaymentInstrumentData.last4Digits` and `accountNumberLast4Digits` are `String?`, leading zeros
+    kept. The saved-method example shows the value as it is instead of padding an `Int`
+  - Surcharges: `PrimerPaymentMethods` now calls the `method` slot for the rows inside its
+    surcharge cards, so a custom row applies with or without surcharges. The "slot is skipped"
+    guidance is replaced, and a card whose allowed networks share one fee joins that fee's group
+  - `PrimerCardFormController.State` gains `surchargeAmountRaw` and `surchargeAmount`, with a worked
+    custom pay button that adds the card surcharge to the total
+  - `PrimerCardFormUIOptions.payButtonText`, with its `{amount}` token, documented with an example
+  - `fieldErrors`: a field left empty adds no error on blur
+  - Gate: 52 of 52 compilation units from 46 usage blocks compile, with no imports supplied by the
+    harness. Run against a local publish of the SDK's `v3` branch at `5cd92ceb6` as
+    `3.0.0-beta.9`, before the release reached Maven Central: re-run against the published
+    artifact
 
 ### v1.4.0 (2026-10-20)
 

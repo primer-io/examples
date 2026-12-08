@@ -85,55 +85,55 @@ else. Every snippet carries its own import block, so one section is self-contain
 | 408-441   | &nbsp;&nbsp;[Observing Card Form State](#observing-card-form-state)                                                                                                    |
 | 442-493   | &nbsp;&nbsp;[Observing Payment Methods](#observing-payment-methods)                                                                                                    |
 | 494-525   | &nbsp;&nbsp;[Observing Saved Payment Methods](#observing-saved-payment-methods)                                                                                        |
-| 526-688   | [Custom Card Form Layouts](#custom-card-form-layouts)                                                                                                                  |
+| 526-749   | [Custom Card Form Layouts](#custom-card-form-layouts)                                                                                                                  |
 | 528-566   | &nbsp;&nbsp;[Rearranged Fields](#rearranged-fields)                                                                                                                    |
-| 567-616   | &nbsp;&nbsp;[Replace Only the Submit Button](#replace-only-the-submit-button)                                                                                          |
-| 617-644   | &nbsp;&nbsp;[Replace Individual Fields in CardDetailsContent](#replace-individual-fields-in-carddetailscontent)                                                        |
-| 645-688   | &nbsp;&nbsp;[Add Vault Toggle to Card Form](#add-vault-toggle-to-card-form)                                                                                            |
-| 689-811   | [Custom Payment Method Lists](#custom-payment-method-lists)                                                                                                            |
-| 691-768   | &nbsp;&nbsp;[Custom Method Row](#custom-method-row)                                                                                                                    |
-| 769-811   | &nbsp;&nbsp;[Filter Payment Methods by Type](#filter-payment-methods-by-type)                                                                                          |
-| 812-942   | [Controller Lifecycle Patterns](#controller-lifecycle-patterns)                                                                                                        |
-| 814-839   | &nbsp;&nbsp;[Correct: Screen-Level Checkout Controller](#correct-screen-level-checkout-controller)                                                                     |
-| 840-865   | &nbsp;&nbsp;[Wrong: Controller in Conditional](#wrong-controller-in-conditional)                                                                                       |
-| 866-905   | &nbsp;&nbsp;[Correct: Controller Survives Toggle](#correct-controller-survives-toggle)                                                                                 |
-| 906-942   | &nbsp;&nbsp;[Refreshing the Session](#refreshing-the-session)                                                                                                          |
-| 943-1088  | [Navigation Patterns](#navigation-patterns)                                                                                                                            |
-| 945-991   | &nbsp;&nbsp;[Sheet with Navigation Component](#sheet-with-navigation-component)                                                                                        |
-| 992-1088  | &nbsp;&nbsp;[Host with Internal Navigation](#host-with-internal-navigation)                                                                                            |
-| 1089-1260 | [Theming Patterns](#theming-patterns)                                                                                                                                  |
-| 1091-1115 | &nbsp;&nbsp;[Custom Brand Colors](#custom-brand-colors)                                                                                                                |
-| 1116-1152 | &nbsp;&nbsp;[Custom Typography](#custom-typography)                                                                                                                    |
-| 1153-1176 | &nbsp;&nbsp;[Custom Spacing and Radius](#custom-spacing-and-radius)                                                                                                    |
-| 1177-1206 | &nbsp;&nbsp;[Access Theme Tokens Inside Host](#access-theme-tokens-inside-host)                                                                                        |
-| 1207-1260 | &nbsp;&nbsp;[Full Customization Example](#full-customization-example)                                                                                                  |
-| 1261-1436 | [Accessibility for slots you replaced](#accessibility-for-slots-you-replaced)                                                                                          |
-| 1276-1337 | &nbsp;&nbsp;[A labelled custom method row](#a-labelled-custom-method-row)                                                                                              |
-| 1338-1400 | &nbsp;&nbsp;[A labelled custom submit button](#a-labelled-custom-submit-button)                                                                                        |
-| 1401-1436 | &nbsp;&nbsp;[Announcing something of your own](#announcing-something-of-your-own)                                                                                      |
-| 1437-1638 | [Common Pitfalls](#common-pitfalls)                                                                                                                                    |
-| 1439-1473 | &nbsp;&nbsp;[Pitfall: Creating a Second Checkout Controller Instead of Passing the First](#pitfall-creating-a-second-checkout-controller-instead-of-passing-the-first) |
-| 1474-1488 | &nbsp;&nbsp;[Pitfall: Using collectAsState Instead of collectAsStateWithLifecycle](#pitfall-using-collectasstate-instead-of-collectasstatewithlifecycle)               |
-| 1489-1514 | &nbsp;&nbsp;[Pitfall: SDK Components Outside Host/Sheet Scope](#pitfall-sdk-components-outside-hostsheet-scope)                                                        |
-| 1515-1548 | &nbsp;&nbsp;[Pitfall: Setting redirectScheme and Expecting It to Do Something](#pitfall-setting-redirectscheme-and-expecting-it-to-do-something)                       |
-| 1549-1585 | &nbsp;&nbsp;[Pitfall: Only Handling Success](#pitfall-only-handling-success)                                                                                           |
-| 1586-1638 | &nbsp;&nbsp;[Pitfall: Confusing isFormValid and fieldErrors](#pitfall-confusing-isformvalid-and-fielderrors)                                                           |
-| 1639-1692 | [Troubleshooting: symptom to cause](#troubleshooting-symptom-to-cause)                                                                                                 |
-| 1693-1816 | [Debugging Patterns](#debugging-patterns)                                                                                                                              |
-| 1695-1717 | &nbsp;&nbsp;[Log All State Transitions](#log-all-state-transitions)                                                                                                    |
-| 1718-1739 | &nbsp;&nbsp;[Log Card Form State Changes](#log-card-form-state-changes)                                                                                                |
-| 1740-1760 | &nbsp;&nbsp;[Log Payment Method List](#log-payment-method-list)                                                                                                        |
-| 1761-1796 | &nbsp;&nbsp;[Log All Events with Diagnostics](#log-all-events-with-diagnostics)                                                                                        |
-| 1797-1816 | &nbsp;&nbsp;[Verify Installation](#verify-installation)                                                                                                                |
-| 1817-1936 | [Complete Integration Example](#complete-integration-example)                                                                                                          |
-| 1937-1951 | [Klarna and QR Code Payment Methods](#klarna-and-qr-code-payment-methods)                                                                                              |
-| 1952-2033 | [Gating Payment Creation (idempotency keys)](#gating-payment-creation-idempotency-keys)                                                                                |
-| 2034-2213 | [Google Pay Integration Pattern](#google-pay-integration-pattern)                                                                                                      |
-| 2156-2213 | &nbsp;&nbsp;[Shipping Address and Options (Express Checkout)](#shipping-address-and-options-express-checkout)                                                          |
-| 2214-2369 | [Error Recovery Pattern](#error-recovery-pattern)                                                                                                                      |
-| 2307-2369 | &nbsp;&nbsp;[Replacing the Sheet's Error Screen](#replacing-the-sheets-error-screen)                                                                                   |
-| 2370-2481 | [Vault-Only Flow Pattern](#vault-only-flow-pattern)                                                                                                                    |
-| 2482-2570 | [Retryable Pay Button for Saved Methods](#retryable-pay-button-for-saved-methods)                                                                                      |
+| 567-677   | &nbsp;&nbsp;[Replace Only the Submit Button](#replace-only-the-submit-button)                                                                                          |
+| 678-705   | &nbsp;&nbsp;[Replace Individual Fields in CardDetailsContent](#replace-individual-fields-in-carddetailscontent)                                                        |
+| 706-749   | &nbsp;&nbsp;[Add Vault Toggle to Card Form](#add-vault-toggle-to-card-form)                                                                                            |
+| 750-872   | [Custom Payment Method Lists](#custom-payment-method-lists)                                                                                                            |
+| 752-829   | &nbsp;&nbsp;[Custom Method Row](#custom-method-row)                                                                                                                    |
+| 830-872   | &nbsp;&nbsp;[Filter Payment Methods by Type](#filter-payment-methods-by-type)                                                                                          |
+| 873-1003  | [Controller Lifecycle Patterns](#controller-lifecycle-patterns)                                                                                                        |
+| 875-900   | &nbsp;&nbsp;[Correct: Screen-Level Checkout Controller](#correct-screen-level-checkout-controller)                                                                     |
+| 901-926   | &nbsp;&nbsp;[Wrong: Controller in Conditional](#wrong-controller-in-conditional)                                                                                       |
+| 927-966   | &nbsp;&nbsp;[Correct: Controller Survives Toggle](#correct-controller-survives-toggle)                                                                                 |
+| 967-1003  | &nbsp;&nbsp;[Refreshing the Session](#refreshing-the-session)                                                                                                          |
+| 1004-1149 | [Navigation Patterns](#navigation-patterns)                                                                                                                            |
+| 1006-1052 | &nbsp;&nbsp;[Sheet with Navigation Component](#sheet-with-navigation-component)                                                                                        |
+| 1053-1149 | &nbsp;&nbsp;[Host with Internal Navigation](#host-with-internal-navigation)                                                                                            |
+| 1150-1321 | [Theming Patterns](#theming-patterns)                                                                                                                                  |
+| 1152-1176 | &nbsp;&nbsp;[Custom Brand Colors](#custom-brand-colors)                                                                                                                |
+| 1177-1213 | &nbsp;&nbsp;[Custom Typography](#custom-typography)                                                                                                                    |
+| 1214-1237 | &nbsp;&nbsp;[Custom Spacing and Radius](#custom-spacing-and-radius)                                                                                                    |
+| 1238-1267 | &nbsp;&nbsp;[Access Theme Tokens Inside Host](#access-theme-tokens-inside-host)                                                                                        |
+| 1268-1321 | &nbsp;&nbsp;[Full Customization Example](#full-customization-example)                                                                                                  |
+| 1322-1497 | [Accessibility for slots you replaced](#accessibility-for-slots-you-replaced)                                                                                          |
+| 1337-1398 | &nbsp;&nbsp;[A labelled custom method row](#a-labelled-custom-method-row)                                                                                              |
+| 1399-1461 | &nbsp;&nbsp;[A labelled custom submit button](#a-labelled-custom-submit-button)                                                                                        |
+| 1462-1497 | &nbsp;&nbsp;[Announcing something of your own](#announcing-something-of-your-own)                                                                                      |
+| 1498-1700 | [Common Pitfalls](#common-pitfalls)                                                                                                                                    |
+| 1500-1534 | &nbsp;&nbsp;[Pitfall: Creating a Second Checkout Controller Instead of Passing the First](#pitfall-creating-a-second-checkout-controller-instead-of-passing-the-first) |
+| 1535-1549 | &nbsp;&nbsp;[Pitfall: Using collectAsState Instead of collectAsStateWithLifecycle](#pitfall-using-collectasstate-instead-of-collectasstatewithlifecycle)               |
+| 1550-1575 | &nbsp;&nbsp;[Pitfall: SDK Components Outside Host/Sheet Scope](#pitfall-sdk-components-outside-hostsheet-scope)                                                        |
+| 1576-1609 | &nbsp;&nbsp;[Pitfall: Setting redirectScheme and Expecting It to Do Something](#pitfall-setting-redirectscheme-and-expecting-it-to-do-something)                       |
+| 1610-1646 | &nbsp;&nbsp;[Pitfall: Only Handling Success](#pitfall-only-handling-success)                                                                                           |
+| 1647-1700 | &nbsp;&nbsp;[Pitfall: Confusing isFormValid and fieldErrors](#pitfall-confusing-isformvalid-and-fielderrors)                                                           |
+| 1701-1754 | [Troubleshooting: symptom to cause](#troubleshooting-symptom-to-cause)                                                                                                 |
+| 1755-1878 | [Debugging Patterns](#debugging-patterns)                                                                                                                              |
+| 1757-1779 | &nbsp;&nbsp;[Log All State Transitions](#log-all-state-transitions)                                                                                                    |
+| 1780-1801 | &nbsp;&nbsp;[Log Card Form State Changes](#log-card-form-state-changes)                                                                                                |
+| 1802-1822 | &nbsp;&nbsp;[Log Payment Method List](#log-payment-method-list)                                                                                                        |
+| 1823-1858 | &nbsp;&nbsp;[Log All Events with Diagnostics](#log-all-events-with-diagnostics)                                                                                        |
+| 1859-1878 | &nbsp;&nbsp;[Verify Installation](#verify-installation)                                                                                                                |
+| 1879-1998 | [Complete Integration Example](#complete-integration-example)                                                                                                          |
+| 1999-2013 | [Klarna and QR Code Payment Methods](#klarna-and-qr-code-payment-methods)                                                                                              |
+| 2014-2095 | [Gating Payment Creation (idempotency keys)](#gating-payment-creation-idempotency-keys)                                                                                |
+| 2096-2275 | [Google Pay Integration Pattern](#google-pay-integration-pattern)                                                                                                      |
+| 2218-2275 | &nbsp;&nbsp;[Shipping Address and Options (Express Checkout)](#shipping-address-and-options-express-checkout)                                                          |
+| 2276-2431 | [Error Recovery Pattern](#error-recovery-pattern)                                                                                                                      |
+| 2369-2431 | &nbsp;&nbsp;[Replacing the Sheet's Error Screen](#replacing-the-sheets-error-screen)                                                                                   |
+| 2432-2544 | [Vault-Only Flow Pattern](#vault-only-flow-pattern)                                                                                                                    |
+| 2545-2633 | [Retryable Pay Button for Saved Methods](#retryable-pay-button-for-saved-methods)                                                                                      |
 
 ## Sheet vs Host Patterns
 
@@ -511,10 +511,10 @@ when {
     vaultedMethods.isEmpty() -> Text("No saved payment methods")
     else -> {
         vaultedMethods.forEach { method ->
-            // paymentInstrumentData is non-null; its fields are not. last4Digits is an Int,
-            // so pad it or a card ending 0042 renders as "42".
+            // paymentInstrumentData is non-null; its fields are not. last4Digits is a
+            // String, leading zeros included: show it as it is.
             val data = method.paymentInstrumentData
-            val last4 = data.last4Digits?.toString()?.padStart(4, '0')
+            val last4 = data.last4Digits
             Text(listOfNotNull(data.network, last4?.let { "ending $it" }).joinToString(" "))
         }
     }
@@ -614,6 +614,67 @@ total lives on `Ready.clientSession.totalAmount`, so a "Pay $10.00" button reads
 formatted from the latest `Ready` — the effect in [Inline Host](#inline-host-full-control) keeps
 it — rather than calling `formatAmount` from the slot, which composes on every keystroke.
 
+If the default button is enough, `payButtonText` puts the amount on it with no slot at all. The
+SDK fills `{amount}` with the total and adds the card surcharge itself:
+
+```kotlin
+// imports for this snippet: add to the top of your file
+import io.primer.android.data.settings.PrimerSettings
+import io.primer.android.ui.settings.PrimerCardFormUIOptions
+import io.primer.android.ui.settings.PrimerUIOptions
+
+// Reads "Complete order £11.50". Pass these settings to rememberPrimerCheckoutController.
+val settings = PrimerSettings(
+    uiOptions = PrimerUIOptions(
+        cardFormUIOptions = PrimerCardFormUIOptions(payButtonText = "Complete order {amount}"),
+    ),
+)
+```
+
+On your own button, do not add the form state's surcharge straight onto `totalAmount`: once the
+SDK has selected the card's network, the session total already includes that fee, and the sum
+counts it twice. Take the session's `SURCHARGE` fees out first, then add the surcharge the form
+state carries, in minor units, for the network the card resolves to:
+
+```kotlin
+// imports for this snippet: add to the top of your file
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.primer.checkout.api.state.PrimerCheckoutState
+import io.primer.checkout.api.state.formatAmount
+import io.primer.checkout.components.card.PrimerCardForm
+
+val checkoutState by checkout.state.collectAsStateWithLifecycle()
+val formState by controller.state.collectAsStateWithLifecycle()
+var payLabel by remember { mutableStateOf("Pay") }
+
+// Re-runs when the session total or the card's surcharge changes. surchargeAmountRaw is null
+// until the card number resolves to a network that has a fee.
+LaunchedEffect(checkoutState, formState.surchargeAmountRaw) {
+    val ready = checkoutState as? PrimerCheckoutState.Ready ?: return@LaunchedEffect
+    val session = ready.clientSession
+    val sessionSurcharge = session.fees.orEmpty().filter { it.type == "SURCHARGE" }.sumOf { it.amount }
+    val orderAmount = (session.totalAmount ?: 0) - sessionSurcharge
+    payLabel = "Pay ${checkout.formatAmount(orderAmount + (formState.surchargeAmountRaw ?: 0))}"
+}
+
+PrimerCardForm(
+    controller = controller,
+    submitButton = {
+        Button(
+            onClick = { controller.submit() },
+            enabled = formState.isFormValid && !formState.isLoading,
+        ) { Text(payLabel) }
+    },
+)
+```
+
 ### Replace Individual Fields in CardDetailsContent
 
 ```kotlin
@@ -690,12 +751,12 @@ PrimerCardForm(
 
 ### Custom Method Row
 
-The `method` slot is called only while **no** method in the list carries a non-zero surcharge. As
-soon as one does, the SDK renders its own surcharge group cards and this slot is skipped entirely,
-so keep the default row acceptable as a fallback — and do not put surcharge rendering in here,
-because a surcharge is exactly the condition under which this code never runs. If you need custom
-rows _and_ surcharges, build the list yourself from `controller.methods` (see
-[Observing Payment Methods](#observing-payment-methods)) rather than through this slot.
+The `method` slot is called for every method, with or without surcharges. When any method carries
+a non-zero surcharge, the SDK groups the methods into cards by fee, draws the fee as each card's
+header, and calls this slot for the rows inside — so do not put surcharge rendering in here, or
+the fee shows twice. If you need your own surcharge layout, build the list yourself from
+`controller.methods` (see [Observing Payment Methods](#observing-payment-methods)) rather than
+through this slot.
 
 Three things to get right when you copy this, all measured mistakes. The slot lambda takes
 **two** parameters, `(paymentMethod: PrimerPaymentMethod, onClick: () -> Unit)` —
@@ -756,8 +817,8 @@ fun CustomMethodList(
                         method.paymentMethodName ?: method.paymentMethodType,
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    // No surcharge line here on purpose: this slot does not run when any
-                    // method carries one. No trailing chevron either -- that would need a
+                    // No surcharge line here on purpose: the SDK draws the fee above the
+                    // rows that share it. No trailing chevron either -- that would need a
                     // material-icons-* artifact, and the install snippet declares none.
                 }
             }
@@ -1604,7 +1665,8 @@ Button(
     enabled = formState.isFormValid && !formState.isLoading,
 ) { Text("Pay") }
 
-// fieldErrors -- updates on blur only, use for error messages. The entries carry string
+// fieldErrors -- updates on blur only, and never for a field left empty; use for error
+// messages. The entries carry string
 // resource ids, not text; errorId is a programmatic code and must not be shown to a shopper.
 val context = LocalContext.current
 formState.fieldErrors?.forEach { error ->
@@ -2474,7 +2536,8 @@ fun VaultCardScreen(clientToken: String) {
 - `PrimerCardFormUIOptions.payButtonAddNewCard = true` retitles the SDK's card-form screen from
   "Pay with card" to "Add card". It changes no button label, and it has no effect on a card form
   you render yourself inside `PrimerCheckoutHost` — as here. `CardFormDefaults.SubmitButton` reads
-  "Pay", with no amount, so override the `submitButton` slot if you want "Save card"
+  "Pay", with no amount, so set `PrimerCardFormUIOptions.payButtonText = "Save card"`, which the
+  default button reads here too, or override the `submitButton` slot
 - Whether the shopper is charged depends on the client session, not on this screen
 
 ---

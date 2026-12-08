@@ -53,7 +53,7 @@ plugins {
 }
 
 dependencies {
-    implementation("io.primer:checkout:3.0.0-beta.8")
+    implementation("io.primer:checkout:3.0.0-beta.9")
 
     implementation(platform("androidx.compose:compose-bom:2025.12.00"))
     implementation("androidx.compose.ui:ui")
@@ -69,9 +69,9 @@ dependencies {
 
     // Payment-method wrappers, released with the SDK at its version. `io.primer:checkout`
     // ships none of them: add one per method you enable in the Dashboard.
-    implementation("io.primer:3ds-android:3.0.0-beta.8")     // 3DS on card payments
-    implementation("io.primer:klarna-android:3.0.0-beta.8")  // Klarna
-    implementation("io.primer:stripe-android:3.0.0-beta.8")  // STRIPE_ACH
+    implementation("io.primer:3ds-android:3.0.0-beta.9")     // 3DS on card payments
+    implementation("io.primer:klarna-android:3.0.0-beta.9")  // Klarna
+    implementation("io.primer:stripe-android:3.0.0-beta.9")  // STRIPE_ACH
 }
 ```
 
@@ -202,10 +202,9 @@ Google Pay can collect a shipping address and offer shipping options: register
 your backend PATCH `order.shipping` on the client session) — both, or the options never show
 ([pattern](references/compose-patterns.md#shipping-address-and-options-express-checkout)).
 
-Whenever any method carries a non-zero surcharge, `PrimerPaymentMethods` draws its own surcharge
-cards and never calls the `method` slot, so a custom row applies only to surcharge-free lists; for
-both, build the list from `controller.methods` — whose element type is the only one carrying
-`surcharge`; `clientSession.paymentMethod` is a
+When any method carries a surcharge, `PrimerPaymentMethods` groups rows into cards by fee and
+draws each fee itself; your `method` slot renders the rows inside. `surcharge` is only on the
+element type of `controller.methods`; `clientSession.paymentMethod` is a
 [different class of the same name](references/composable-reference.md#two-types-called-primerpaymentmethod).
 `Surcharge` is a sealed interface, not a number: interpolating it prints a class name. Format its
 `amount` with `formatAmount`.
@@ -225,8 +224,8 @@ Two field composables ignore that and one is already on screen inside `CardNumbe
 Replacing a slot also replaces its accessibility labels — the SDK sets them and no public API
 overrides them ([what each override costs](references/composable-reference.md#accessibility)).
 
-Drive a custom submit button from `state.isFormValid && !state.isLoading`; the default reads "Pay",
-with no amount. Default fields offer autofill; your own inputs need a `contentType`. `state.fieldErrors` gives string-resource ids, not text: resolve them with the
+Drive a custom submit button from `state.isFormValid && !state.isLoading`; the default reads "Pay"
+until `payButtonText` sets it. Default fields offer autofill; your own inputs need a `contentType`. `state.fieldErrors` gives string-resource ids, not text: resolve them with the
 [`fieldErrorMessage(error, context)` helper](references/composable-reference.md#syncvalidationerror);
 never show `errorId`, and never resolve `fieldId` — that section says why.
 

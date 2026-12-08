@@ -32,27 +32,27 @@ A parent range includes its subsections.
 | --------- | -------------------------------------------------------------------------------------------------------- |
 | 57-391    | [Import map](#import-map) — complete for these snippets; do-not-import list included                     |
 | 392-430   | [Controller creation](#controller-creation)                                                              |
-| 431-584   | [Controller interfaces](#controller-interfaces)                                                          |
-| 555-584   | &nbsp;&nbsp;[The beforePaymentCreate handler](#the-beforepaymentcreate-handler)                          |
-| 585-918   | [Composables and defaults](#composables-and-defaults)                                                    |
-| 587-614   | &nbsp;&nbsp;[Where the SDK's own KDoc is wrong](#where-the-sdks-own-kdoc-is-wrong)                       |
-| 615-650   | &nbsp;&nbsp;[Every slot, and how many parameters it takes](#every-slot-and-how-many-parameters-it-takes) |
-| 651-918   | &nbsp;&nbsp;[Signatures, defaults and slot behaviour](#signatures-defaults-and-slot-behaviour)           |
-| 919-1108  | [State types](#state-types)                                                                              |
-| 1063-1108 | &nbsp;&nbsp;[SyncValidationError](#syncvalidationerror)                                                  |
-| 1109-1273 | [Configuration types](#configuration-types) — every setting's owner                                      |
-| 1274-1451 | [Common data types](#common-data-types)                                                                  |
-| 1429-1451 | &nbsp;&nbsp;[Two types called `PrimerPaymentMethod`](#two-types-called-primerpaymentmethod)              |
-| 1452-1480 | [Payment methods and what each needs](#payment-methods-and-what-each-needs)                              |
-| 1481-1501 | [Error ids](#error-ids)                                                                                  |
-| 1502-1664 | [Theming types](#theming-types)                                                                          |
-| 1593-1664 | &nbsp;&nbsp;[Colour tokens](#colour-tokens)                                                              |
-| 1665-1700 | [Material 3 colour mapping](#material-3-colour-mapping)                                                  |
-| 1701-1807 | [Accessibility](#accessibility)                                                                          |
-| 1713-1743 | &nbsp;&nbsp;[What the default composables announce](#what-the-default-composables-announce)              |
-| 1744-1787 | &nbsp;&nbsp;[What the SDK does not do](#what-the-sdk-does-not-do)                                        |
-| 1788-1807 | &nbsp;&nbsp;[What each override costs](#what-each-override-costs)                                        |
-| 1808-1825 | [Not covered here](#not-covered-here)                                                                    |
+| 431-583   | [Controller interfaces](#controller-interfaces)                                                          |
+| 554-583   | &nbsp;&nbsp;[The beforePaymentCreate handler](#the-beforepaymentcreate-handler)                          |
+| 584-919   | [Composables and defaults](#composables-and-defaults)                                                    |
+| 586-613   | &nbsp;&nbsp;[Where the SDK's own KDoc is wrong](#where-the-sdks-own-kdoc-is-wrong)                       |
+| 614-649   | &nbsp;&nbsp;[Every slot, and how many parameters it takes](#every-slot-and-how-many-parameters-it-takes) |
+| 650-919   | &nbsp;&nbsp;[Signatures, defaults and slot behaviour](#signatures-defaults-and-slot-behaviour)           |
+| 920-1112  | [State types](#state-types)                                                                              |
+| 1067-1112 | &nbsp;&nbsp;[SyncValidationError](#syncvalidationerror)                                                  |
+| 1113-1284 | [Configuration types](#configuration-types) — every setting's owner                                      |
+| 1285-1462 | [Common data types](#common-data-types)                                                                  |
+| 1440-1462 | &nbsp;&nbsp;[Two types called `PrimerPaymentMethod`](#two-types-called-primerpaymentmethod)              |
+| 1463-1491 | [Payment methods and what each needs](#payment-methods-and-what-each-needs)                              |
+| 1492-1512 | [Error ids](#error-ids)                                                                                  |
+| 1513-1675 | [Theming types](#theming-types)                                                                          |
+| 1604-1675 | &nbsp;&nbsp;[Colour tokens](#colour-tokens)                                                              |
+| 1676-1711 | [Material 3 colour mapping](#material-3-colour-mapping)                                                  |
+| 1712-1818 | [Accessibility](#accessibility)                                                                          |
+| 1724-1754 | &nbsp;&nbsp;[What the default composables announce](#what-the-default-composables-announce)              |
+| 1755-1798 | &nbsp;&nbsp;[What the SDK does not do](#what-the-sdk-does-not-do)                                        |
+| 1799-1818 | &nbsp;&nbsp;[What each override costs](#what-each-override-costs)                                        |
+| 1819-1836 | [Not covered here](#not-covered-here)                                                                    |
 
 ## Import map
 
@@ -516,7 +516,6 @@ interface PrimerCardFormController {
     fun updateState(state: String)
     fun updateAddressLine1(addressLine1: String)
     fun updateAddressLine2(addressLine2: String)
-    fun updatePhoneNumber(phoneNumber: String)
     fun updateFirstName(firstName: String)
     fun updateLastName(lastName: String)
 
@@ -591,13 +590,13 @@ carry `## Custom …` examples in their KDoc and **five of those examples do not
 not a warning about KDoc in general: these are the specific lines, at the release `SKILL.md` pins,
 that a reader lands on precisely when they set out to do what this skill's recipes do.
 
-| KDoc, on                                                                              | What it writes                                                           | Why it fails                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PrimerPaymentMethods`, custom-row example                                            | `AsyncImage(model = paymentMethod.iconUrl, …)`                           | `Unresolved reference 'iconUrl'`. The type has [five fields](#common-data-types) and no icon of any kind. The KDoc is describing a field the SDK does not ship                                                           |
-| `PrimerCardForm`, custom-submit-button example                                        | `checkout.formatAmount(formState.amount)`                                | `Unresolved reference 'amount'`. `PrimerCardFormController.State` has no amount — the card form never sees one. The total lives on `Ready.clientSession.totalAmount`; format that [from `Ready`](#controller-interfaces) |
-| `PrimerCardForm`, custom-field-layout example                                         | `CardFormDefaults.CardNumberField()`, `ExpiryField(Modifier.weight(1f))` | No parameterless overloads: every default field takes the controller first ([signatures](#signatures-defaults-and-slot-behaviour)). `Modifier` is never the first argument                                               |
-| `PrimerCardFormController` and `rememberCardFormController`                           | `rememberCardFormState(checkout)`, three times                           | `Unresolved reference`. The factory is `rememberCardFormController`                                                                                                                                                      |
-| `PrimerCheckoutController`, `rememberPrimerCheckoutController`, `PrimerCheckoutSheet` | `showError(s.error)` on a `Failure`                                      | `Unresolved reference 'error'`. The property is `primerError`                                                                                                                                                            |
+| KDoc, on                                                                              | What it writes                                                           | Why it fails                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PrimerPaymentMethods`, custom-row example                                            | `AsyncImage(model = paymentMethod.iconUrl, …)`                           | `Unresolved reference 'iconUrl'`. The type has [five fields](#common-data-types) and no icon of any kind. The KDoc is describing a field the SDK does not ship                                                     |
+| `PrimerCardForm`, custom-submit-button example                                        | `checkout.formatAmount(formState.amount)`                                | `Unresolved reference 'amount'`. `PrimerCardFormController.State` has no amount, only the card surcharge. The total lives on `Ready.clientSession.totalAmount`; format that [from `Ready`](#controller-interfaces) |
+| `PrimerCardForm`, custom-field-layout example                                         | `CardFormDefaults.CardNumberField()`, `ExpiryField(Modifier.weight(1f))` | No parameterless overloads: every default field takes the controller first ([signatures](#signatures-defaults-and-slot-behaviour)). `Modifier` is never the first argument                                         |
+| `PrimerCardFormController` and `rememberCardFormController`                           | `rememberCardFormState(checkout)`, three times                           | `Unresolved reference`. The factory is `rememberCardFormController`                                                                                                                                                |
+| `PrimerCheckoutController`, `rememberPrimerCheckoutController`, `PrimerCheckoutSheet` | `showError(s.error)` on a `Failure`                                      | `Unresolved reference 'error'`. The property is `primerError`                                                                                                                                                      |
 
 One more KDoc line compiles and is still a trap: `CardFormDefaults`' rearranging example lays two
 fields out with `Modifier.weight(1f)` inside a `Row { }`. That is legal Kotlin — `RowScope` provides
@@ -839,23 +838,25 @@ object PaymentMethodsDefaults {
 }
 ```
 
-| Parameter    | Notes                                                                                                                                                                                                                      |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `controller` | Required, from `rememberPaymentMethodsController`                                                                                                                                                                          |
-| `modifier`   | The list container                                                                                                                                                                                                         |
-| `header`     | Section header. Skipped entirely when the list is empty                                                                                                                                                                    |
-| `method`     | Your row. **Two** lambda parameters — `(paymentMethod: PrimerPaymentMethod, onClick: () -> Unit)` — and no third: no `isSelected`, no index, no surcharge. Called per method, but only for surcharge-free lists, see below |
+| Parameter    | Notes                                                                                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `controller` | Required, from `rememberPaymentMethodsController`                                                                                                                                                                                          |
+| `modifier`   | The list container                                                                                                                                                                                                                         |
+| `header`     | Section header. Skipped entirely when the list is empty                                                                                                                                                                                    |
+| `method`     | Your row. **Two** lambda parameters — `(paymentMethod: PrimerPaymentMethod, onClick: () -> Unit)` — and no third: no `isSelected`, no index, no surcharge. Called per method, inside a surcharge card when there are surcharges, see below |
 
 Behaviour worth knowing before you override a slot: with no methods, only `EmptyState()` renders
 ("No payment methods available") and `header` is skipped. The list groups methods by surcharge
 value, and when **any** method carries a non-zero surcharge it renders as SDK-drawn surcharge group
-cards with the `method` slot **not called at all**; your custom row only applies to lists where
-every method's surcharge is absent or zero. There is no slot for the surcharge card, so a custom
-row cannot render a surcharge — the SDK formats those itself.
+cards: the SDK draws each card and its fee header, and calls the `method` slot for the rows inside.
+With no surcharge anywhere the slot draws a flat list. There is no slot for the card or its header,
+so a custom row should not render a surcharge — the SDK formats those itself.
 
-One consequence of _how_ it formats them: a `Surcharge.CardNetworksSurcharge` is collapsed to a
-single "surcharge may apply" line rather than an amount, so per-network figures are yours to render
-or not at all. A `Surcharge.PaymentMethodSurcharge` header calls
+One consequence of _how_ it formats them: a `Surcharge.CardNetworksSurcharge` joins a fee's group
+only when every card network the session allows carries that same fee. Otherwise it is collapsed to
+a single "surcharge may apply" line rather than an amount, so per-network figures are yours to
+render or not at all; on the card form, `state.surchargeAmount` carries the fee of the network the
+shopper's card resolves to. A `Surcharge.PaymentMethodSurcharge` header calls
 [`formatAmount`](#controller-interfaces) during composition, which works in every state after the
 first `Ready` — so the default sheet's "try other payment methods" route back to the list after a
 failure is safe.
@@ -1038,6 +1039,8 @@ data class State(
     val fieldFocusStates: Map<PrimerInputElementType, FieldState> = emptyMap(),
     val isFormValid: Boolean = false,
     val vaultOnSuccess: Boolean = false,
+    val surchargeAmountRaw: Int? = null,      // minor units, for the network shown; null when none
+    val surchargeAmount: String? = null,      // the same, formatted for display: "+ £0.20"
 )
 
 @Immutable
@@ -1057,7 +1060,8 @@ data class FieldState(
 ```
 
 `isFormValid` tracks every keystroke — use it for button state. `fieldErrors` is populated on blur —
-use it for messages. Reference the nested types as `PrimerCardFormController.State`,
+use it for messages. A field the shopper leaves empty adds no error on blur; a submit attempt adds
+the errors of every field. Reference the nested types as `PrimerCardFormController.State`,
 `PrimerCardFormController.NetworkSelection` and `PrimerCardFormController.FieldState`.
 
 ### SyncValidationError
@@ -1258,8 +1262,15 @@ data class PrimerUIOptions(
 
 enum class DismissalMechanism { GESTURES, CLOSE_BUTTON }
 
-data class PrimerCardFormUIOptions(var payButtonAddNewCard: Boolean = false)
+data class PrimerCardFormUIOptions(
+    var payButtonAddNewCard: Boolean = false,
+    var payButtonText: String? = null,   // "{amount}" is replaced by the total, card surcharge included
+)
 ```
+
+`payButtonText` sets the label of `CardFormDefaults.SubmitButton`, on the sheet's card form and on
+a `PrimerCardForm` you place yourself. `"Complete order {amount}"` reads "Complete order £11.50";
+text without `{amount}` shows no amount, and `null` or blank keeps "Pay".
 
 Components reads only `dismissalMechanism` (`GESTURES` allows swipe/outside-tap, `CLOSE_BUTTON`
 shows a close button in the header) and `cardFormUIOptions`. The three screen toggles are honoured
@@ -1355,8 +1366,8 @@ data class PaymentInstrumentData(
     val network: String? = null,                 // "Visa", "Mastercard", … display casing
     val cardholderName: String? = null,
     val first6Digits: Int? = null,
-    val last4Digits: Int? = null,                // an Int: pad to 4 chars before displaying
-    val accountNumberLast4Digits: Int? = null,
+    val last4Digits: String? = null,             // a String, leading zeros kept: display as is
+    val accountNumberLast4Digits: String? = null,
     val expirationMonth: Int? = null,
     val expirationYear: Int? = null,
     val externalPayerInfo: ExternalPayerInfo? = null,
@@ -1736,7 +1747,7 @@ support rather than assuming they reflow. Layout direction is handled: the input
 `LocalLayoutDirection`, and numeric fields force LTR digits inside an RTL layout.
 
 Autofill: the default card and billing fields declare their Compose `ContentType` (card number,
-security code, cardholder and person names, street, locality, region, postal code, phone), so
+security code, cardholder and person names, street, locality, region, postal code), so
 Google autofill offers saved cards and addresses. Expiry and country declare none — the expiry
 field keeps four digits, and the country field is a picker. A field you replace with your own
 input loses this unless you set `Modifier.semantics { contentType = … }` yourself.

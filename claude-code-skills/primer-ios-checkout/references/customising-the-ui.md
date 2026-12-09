@@ -90,6 +90,25 @@ struct FieldErrors: View {
 Driving fields yourself is possible — `updateCardNumber`, `updateCvv` and the rest are public — but
 you then own formatting and masking, which the defaults do for you.
 
+### Pay button text
+
+`PrimerCardFormUIOptions.payButtonText` replaces the text on the default pay button. Write
+`{amount}` where the amount goes; it includes the card network's surcharge once the network is
+known:
+
+```swift
+import PrimerSDK
+
+let payNow = PrimerSettings(
+    uiOptions: PrimerUIOptions(
+        cardFormUIOptions: PrimerCardFormUIOptions(payButtonText: "Pay {amount} now")
+    )
+)
+```
+
+Until the amount is known the token is dropped, so this reads "Pay now". A `nil` or blank value
+keeps Primer's own text. A custom `submitButton` slot draws its own label and ignores this option.
+
 ## The payment method list
 
 ```swift
@@ -116,23 +135,52 @@ The `method` slot is handed the selection callback as its second argument — a 
 import SwiftUI
 import PrimerSDK
 
-struct CustomRows: View {
-    @ObservedObject var session: PrimerCheckoutSession  // the one passed to .primerCheckoutSession
-
+struct MethodRows: View {
     var body: some View {
         PrimerPaymentMethods(method: { method, onSelect in
             Button(action: onSelect) {
                 HStack {
                     Text(method.name)
                     Spacer()
+                    Image(systemName: "chevron.right")
+                }
+            }
+        })
+    }
+}
+```
+
+When any method carries a surcharge, the list groups the methods by fee. Each group is a card the
+SDK draws, titled with the fee, "No additional fee" or "Additional fees may apply", and your
+`method` row is called for each method inside it. Leave the surcharge out of the row: the card
+title already shows it, and there is no slot for the card. With no surcharges the rows render
+without cards.
+
+In a list you build yourself, the methods are on the selection session's `state.paymentMethods`.
+Show the fee from `method.surcharge` and `method.hasUnknownSurcharge`:
+
+```swift
+import SwiftUI
+import PrimerSDK
+
+struct OwnMethodList: View {
+    let checkout: PrimerCheckoutSession  // the one passed to .primerCheckoutSession
+    @ObservedObject var selection: PrimerSelectionSession  // checkout.selection, once ready
+
+    var body: some View {
+        ForEach(selection.state.paymentMethods, id: \.id) { method in
+            Button(action: { selection.select(method) }) {
+                HStack {
+                    Text(method.name)
+                    Spacer()
                     if let surcharge = method.surcharge {
-                        Text("+\(session.formatAmount(surcharge) ?? "")")
+                        Text("+\(checkout.formatAmount(surcharge) ?? "")")
                     } else if method.hasUnknownSurcharge {
                         Text("+…")
                     }
                 }
             }
-        })
+        }
     }
 }
 ```

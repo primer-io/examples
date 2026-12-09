@@ -32,7 +32,7 @@ Skills are packaged knowledge bases that AI coding assistants can reference whil
 
 ### primer-ios-checkout
 
-**Version:** 1.3.1
+**Version:** 1.4.0
 
 **What it includes:**
 
@@ -146,6 +146,15 @@ The assistant should confirm it has access to the skill documentation.
     harness. Run against a local publish of the SDK's `v3` branch at `5cd92ceb6` as
     `3.0.0-beta.9`, before the release reached Maven Central: re-run against the published
     artifact
+- **primer-ios-checkout:** re-pinned from `3.0.0-beta.8` to `3.0.0-beta.9`
+  - Surcharges: `PrimerPaymentMethods` now groups methods by fee into cards it draws and calls the
+    `method` slot for the rows inside them. The custom row example no longer renders the surcharge,
+    and a separate example shows the fee for a list you build yourself
+  - `PrimerCardFormUIOptions.payButtonText`, with its `{amount}` token, documented with an example
+  - `PrimerCardFormSession.updatePhoneNumber` is removed: the session listing no longer names a
+    phone field
+  - Gate: 28 of 28 usage blocks typecheck against the published `3.0.0-beta.9` tag, with no
+    platform imports supplied by the harness
 
 ### v1.4.0 (2026-10-20)
 

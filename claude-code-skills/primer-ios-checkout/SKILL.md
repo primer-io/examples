@@ -46,13 +46,13 @@ Swift Package Manager:
 
 ```swift
 // Package.swift
-.package(url: "https://github.com/primer-io/primer-sdk-ios", exact: "3.0.0-beta.8")
+.package(url: "https://github.com/primer-io/primer-sdk-ios", exact: "3.0.0-beta.9")
 ```
 
 CocoaPods:
 
 ```ruby
-pod 'PrimerSDK', '3.0.0-beta.8'
+pod 'PrimerSDK', '3.0.0-beta.9'
 ```
 
 Klarna (`KLARNA`) and Stripe ACH need their own pods, `PrimerKlarnaSDK` and `PrimerStripeSDK`, in

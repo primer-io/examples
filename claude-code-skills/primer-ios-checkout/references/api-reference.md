@@ -124,7 +124,7 @@ public final class PrimerCardFormSession: ObservableObject {
     public func updateCvv(_ value: String)
     public func updateExpiryDate(_ value: String)
     public func updateCardholderName(_ value: String)
-    // plus postal code, country, city, state, address lines, phone, first/last name
+    // plus postal code, country, city, state, address lines, first/last name
     public func selectCardNetwork(_ network: PrimerCardNetwork)
     public func setVaultOnSuccess(_ enabled: Bool) async throws
     public func submit()
@@ -199,6 +199,17 @@ public struct PrimerCardFormState: Equatable {
 ```
 
 ```swift
+public struct PrimerPaymentMethodSelectionState: Equatable {
+    public var paymentMethods: [CheckoutPaymentMethod]  // public internal(set)
+    public var selectedPaymentMethod: CheckoutPaymentMethod?
+    public var isLoading: Bool
+}
+```
+
+`PrimerSelectionSession.state` is this type. `paymentMethods` is the list `PrimerPaymentMethods`
+renders.
+
+```swift
 public struct CheckoutPaymentMethod {
     public let id: String
     public let type: String
@@ -210,7 +221,8 @@ public struct CheckoutPaymentMethod {
 ```
 
 `surcharge` is minor units and `nil` when the method carries none; `hasUnknownSurcharge` is a
-separate flag, so "no surcharge" and "surcharge not yet known" are distinguishable. Render both.
+separate flag, so "no surcharge" and "surcharge not yet known" are distinguishable.
+`PrimerPaymentMethods` shows both in its group titles; render both in a list you build yourself.
 
 ## Errors
 

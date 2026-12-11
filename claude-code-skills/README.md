@@ -16,7 +16,7 @@ Skills are packaged knowledge bases that AI coding assistants can reference whil
 
 ### primer-web-components
 
-**Version:** 1.1.0
+**Version:** 1.2.0
 
 **What it includes:**
 
@@ -26,7 +26,7 @@ Skills are packaged knowledge bases that AI coding assistants can reference whil
 - SSR support documentation (Next.js, SvelteKit)
 - CSS theming guide
 - Common troubleshooting scenarios
-- Verified against the shipped `@primer-io/primer-js` 1.9.3
+- Verified against the shipped `@primer-io/primer-js` 1.21.0
 
 **Directory:** [`primer-web-components/`](./primer-web-components)
 
@@ -126,6 +126,31 @@ Do you have access to the Primer <web components|iOS checkout|Android checkout> 
 The assistant should confirm it has access to the skill documentation.
 
 ## Version History
+
+### v1.6.0 (2026-12-11)
+
+- **primer-web-components:** verified against `@primer-io/primer-js` 1.21.0 (was 1.9.3) and updated
+  for the 1.10 to 1.21 changelog; the install snippet no longer pins a version
+  - `options.stripe` is back: 1.15.0 added ACH via Stripe (`STRIPE_ACH`), which needs
+    `stripe.publishableKey` and `stripe.mandateData` or the method is dropped with a warning. The
+    skill no longer calls the option removed
+  - MANUAL approval: `primer:payment-approval-required` with `continueFlow()`, and
+    `primer:payment-success-external` for an attempt resolved as succeeded outside Primer
+  - Card form focus: `primerJS.cardForm`, `cardForm.focus()`, the per-field `focus()`, and
+    `primer:card-form-ready` as the only safe moment to call them; `card.networkSelectorPosition`
+  - `<primer-provider checkout-id>`, documented as advanced-only, for content portalled outside
+    `<primer-checkout>`
+  - `primerJS.vault.select(id)` and `primer:vault-selection-change`; CVV recapture is cards-only
+  - Error codes: `PAYMENT_CANCELLED` with `origin: 'user'` for a closed 3DS challenge, and the
+    `payment` carried by an `IDEMPOTENCY_KEY_ALREADY_EXISTS` failure; Klarna's default idempotency
+    key. A closed PayPal popup fires `primer:payment-cancel` and no failure since 1.19.0
+  - Dark mode through the `appearanceMode` option (`SYSTEM`/`LIGHT`/`DARK`, 1.19.0) instead of
+    adding the class by hand; the `--primer-color-on-brand` token (1.20.0)
+  - 1.21.0: the `option` and `custom-button` attributes of
+    `<primer-payment-method>`, `options` on the PayPal and Klarna entries of
+    `primer:methods-update`, and the `<primer-payment-method-button>` display attributes
+  - `primer:dialog-close` now fires for the SDK's own dialogs; the removed `shippingMethodsUrl`
+    flow; the `--primer-color-text-outlined-default` token
 
 ### v1.5.0 (2026-11-25)
 

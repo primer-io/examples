@@ -1,6 +1,6 @@
 ---
 name: primer-web-components
-description: Accept card and alternative payments on the web with Primer's Checkout web components (@primer-io/primer-js), a framework-agnostic custom-element library. Use this skill to take a first card payment, add PayPal, Apple Pay, Google Pay or Klarna, theme the checkout, reuse saved cards, gate payment creation with an idempotency key, or build a custom card form. Also use it to migrate a React, Next.js, Vue or Svelte app onto the web components from Primer's Universal Checkout drop-in (@primer-io/checkout-web) or the headless API, and to debug a checkout that renders blank, shows no payment methods, stays loading, or does nothing on submit.
+description: Accept card and alternative payments on the web with Primer's Checkout web components (@primer-io/primer-js), a framework-agnostic custom-element library. Use this skill to take a first card payment, add PayPal, Apple Pay, Google Pay, Klarna or ACH via Stripe, theme the checkout, reuse saved cards, gate payment creation with an idempotency key, build a custom card form, focus it, or handle the MANUAL approval flow. Also use it to migrate a React, Next.js, Vue or Svelte app onto the web components from Primer's Universal Checkout drop-in (@primer-io/checkout-web) or the headless API, and to debug a checkout that renders blank, shows no payment methods, stays loading, or does nothing on submit.
 ---
 
 # Primer Web Components
@@ -18,7 +18,7 @@ work — see the [Primer docs](https://primer.io/docs). This skill is the browse
 ## When to use this skill
 
 - Taking a first card payment, in plain HTML or React/Next.js/Vue/Svelte
-- Adding PayPal, Apple Pay, Google Pay, Klarna or a redirect payment method
+- Adding PayPal, Apple Pay, Google Pay, Klarna, ACH via Stripe or a redirect payment method
 - Theming the checkout, or building a custom card form or payment-method layout
 - Reusing saved payment methods; gating payment creation with an idempotency key
 - [Migrating](#old-patterns) off the Universal Checkout drop-in (`@primer-io/checkout-web`)
@@ -34,8 +34,11 @@ work — see the [Primer docs](https://primer.io/docs). This skill is the browse
 ## Install and initialise
 
 ```bash
-npm install @primer-io/primer-js@1.9.3
+npm install @primer-io/primer-js@1
 ```
+
+This skill was verified against 1.21.0. `@1` installs the latest 1.x release and never the next
+major; the package follows semver, so the APIs described here hold across 1.x.
 
 Importing the package registers the custom elements. `loadPrimer()` injects the loader and theme
 stylesheets; it is **synchronous and returns `void`**, so there is nothing to `await` or `.catch()`.
@@ -105,6 +108,27 @@ For a custom layout, slot `<primer-main slot="main">` in and fill its `payments`
 methods the client session made available. `<primer-payment-method-container include="APPLE_PAY,GOOGLE_PAY">`
 renders whichever of a comma-separated list did arrive, which is the safer form.
 
+**Your own layout and buttons (1.21.0).** Two attributes on `<primer-payment-method>`:
+
+```html
+<!-- one element per PayPal funding source or Klarna payment category -->
+<primer-payment-method type="PAYPAL" option="paylater"></primer-payment-method>
+<primer-payment-method type="KLARNA" option="pay_later"></primer-payment-method>
+
+<!-- your button in place of the SDK's -->
+<primer-payment-method type="ADYEN_IDEAL" custom-button>
+  <button>Pay with iDEAL</button>
+</primer-payment-method>
+```
+
+`option` values come from the method's `options` array on `primer:methods-update`; an option the
+session does not offer renders nothing. `custom-button` works for redirect methods, `STRIPE_ACH`,
+BLIK, MB WAY, QR code, Klarna and Adyen Klarna. **Card, Apple Pay, Google Pay, PayPal and
+backend-driven methods ignore it** and render the SDK's UI without your children. Children without
+`custom-button` are ignored with a console warning. Trigger rules, what the SDK sets on your button
+and the Klarna widget placement:
+[custom button](references/component-reference.md#custom-button).
+
 React needs a stable `options` reference, and a ref in React 18:
 [`references/react-patterns.md`](references/react-patterns.md).
 
@@ -146,9 +170,23 @@ instrument **nested under `paymentMethodData`**, never on `payment` itself, and 
 whitelisted fields survive the filter
 ([shape](references/component-reference.md#payment-summary-shape)).
 
-Terminal states: `primer:payment-success`, `primer:payment-failure`, `primer:payment-cancel`.
+Terminal states: `primer:payment-success`, `primer:payment-failure`, `primer:payment-cancel`, and
+`primer:payment-success-external` in the MANUAL flow below.
 `primer:state-change` carries the interim flags (`isLoading`, `isProcessing`, `isSuccessful`) plus
 `primerJsError` (initialisation only) and `paymentFailure`.
+
+**MANUAL approval.** `primer:payment-approval-required` carries `clientSessionId`,
+`paymentAttemptId` and `continueFlow()`. Send the ids to your backend, which approves or aborts the
+attempt, then call `continueFlow()`; the checkout stays loading until the attempt is decided. Without
+the call the SDK reads the session on its own 90 seconds after the event.
+
+Which event ends the flow depends on how your backend decides the attempt. Approved through Primer,
+it ends in `primer:payment-success` as usual. Reported as succeeded outside Primer
+(`POST /payment-attempts/{id}/resolve`), there is no Primer payment: the SDK shows the success
+screen and fires **`primer:payment-success-external`** (`paymentAttemptId`, `paymentMethodType?`,
+`timestamp`) instead, and neither `primer:payment-success` nor `onPaymentSuccess` fires. Listen for
+both if you resolve attempts yourself. An attempt resolved as failed fires `primer:payment-failure`
+without a `payment`.
 
 ## Configure the session
 
@@ -183,11 +221,15 @@ primer-checkout {
 }
 ```
 
-Dark mode ships with the SDK — add the class, do not redefine the tokens:
+Dark mode ships with the SDK — set the option, do not redefine the tokens:
 
 ```javascript
-checkout.classList.add('primer-dark-theme');
+checkout.options = { ...checkout.options, appearanceMode: 'SYSTEM' }; // or 'DARK'; 'LIGHT' is the default
 ```
+
+`appearanceMode` was added in 1.19.0. Adding the `primer-dark-theme` class to `<primer-checkout>`
+yourself still works and is the only way on earlier versions. With a light brand colour, set
+`--primer-color-on-brand` (1.20.0) so the primary button label stays readable.
 
 The `custom-styles` attribute does the same from a JSON string of camelCase names
 (`primerColorBrand` → `--primer-color-brand`).
@@ -203,8 +245,13 @@ narrows that. Client-side options only affect presentation and what a wallet col
 | Card, Google Pay, Klarna                 | none                                                                                                           |
 | PayPal                                   | `paypal.vault: true` **and** `vaultOnSuccess` on the client session, to save it                                |
 | Apple Pay                                | `merchantDomain`, if the page hostname is not in the Dashboard's Apple Pay domains, or the SDK is in an iframe |
+| ACH via Stripe (`STRIPE_ACH`)            | `stripe.publishableKey` **and** `stripe.mandateData` (`fullMandateText` or `merchantName`) — see below         |
 | Redirect methods (iDEAL, Sofort, P24, …) | `redirect.returnUrl` — see above                                                                               |
 | Wallet shipping in the native sheet      | `onShippingAddressChange` **and** `onShippingOptionChange`, each answered within 20s                           |
+
+`STRIPE_ACH` with either Stripe option missing is dropped from the checkout with a `[PRIMER]`
+warning. Saving the bank account needs `vaultOnAgreement` on the client session; a saved account
+then pays from the vault without linking again.
 
 Wallet and PayPal button appearance is bound by Apple's, Google's and PayPal's brand rules whatever
 the option types allow. Per-method options, defaults and funding-source controls:
@@ -231,6 +278,28 @@ document.dispatchEvent(
 
 The inputs render their own validation errors; `primer:card-error` hands you the same ones
 (`{ field, name, error, message }`) if you want to render them yourself.
+`card.networkSelectorPosition: 'left' | 'right'` (default `'right'`) moves the detected-network
+icon and co-badged picker; `network-selector-position` on `<primer-input-card-number>` overrides it
+for that input.
+
+**Focusing the form.** The SDK never focuses the card form on its own. `primerJS.cardForm` is the
+rendered `<primer-card-form>` (`undefined` while it is not rendered), reachable even inside the
+SDK's shadow DOM, and `cardForm.focus()` moves focus to the first field in render order. Before the
+hosted inputs have loaded the call is a no-op, so focus from `primer:card-form-ready`:
+
+```javascript
+checkout.addEventListener('primer:card-form-ready', (event) => {
+  event.detail.cardForm.focus();
+});
+```
+
+The form also exposes `ready` and its fields as `cardNumber`, `cardExpiry`, `cvv` and
+`cardholderName`, each with a `focus()` of its own.
+
+Keep every Primer element inside `<primer-checkout>`. The one exception is advanced: content a
+framework portals elsewhere in the DOM (a React portal into `document.body`, for instance) needs
+`<primer-provider checkout-id="…">` around it, and the `<primer-checkout>` needs an `id` attribute
+for the provider to find it — [details](references/component-reference.md#primer-provider).
 
 ## Saved payment methods
 
@@ -258,8 +327,14 @@ checkout.addEventListener('primer:vault-methods-update', (event) => {
 
 `paymentInstrumentData` is shaped by `paymentInstrumentType`; narrow on it before reading fields,
 and treat it as PII — unlike `PaymentSummary` it is not name-filtered ([per-type
-fields](references/component-reference.md#saved-payment-method-shape)). `vault.headless: true` keeps
-the vault working with no vault UI rendered.
+fields](references/component-reference.md#saved-payment-method-shape)). `cvvRecapture` applies to
+saved cards only; other saved methods are never asked for a CVV. `vault.headless: true` keeps the
+vault working with no vault UI rendered.
+
+`primerJS.vault.select(id)` selects a saved method as if the shopper had clicked it, and `null`
+clears the selection; either fires `primer:vault-selection-change`. To preselect one when the vault
+loads, call it from the `primer:vault-methods-update` listener — an id not in `vaultedPayments`
+only logs a warning.
 
 ## Gate payment creation
 
@@ -296,7 +371,11 @@ checkout.addEventListener('primer:payment-start', (event) => {
 
 A synchronous decision needs no `preventDefault()` — calling `continuePaymentCreation()` or
 `abortPaymentCreation()` inside the listener is itself the signal. Either way, resolve exactly once.
-`idempotencyKey` becomes the request's `X-Idempotency-Key`, which is what makes a retry safe.
+`idempotencyKey` becomes the request's `X-Idempotency-Key`, which is what makes a retry safe. A
+conflict on a key you supplied fails with `IDEMPOTENCY_KEY_ALREADY_EXISTS`, and the failure detail's
+`payment` is the payment that already exists under that key, so you can reconcile against it. Klarna
+supplies a key of its own by default, so a re-clicked Klarna attempt resolves to the payment
+already created instead of failing or duplicating.
 `primerJS.refreshSession()` is a no-op while a payment is in flight (it logs a `[PRIMER]` warning),
 so it cannot be used here. The two wallet shipping events in
 [Add payment methods](#add-payment-methods) follow the same contract.
@@ -310,6 +389,13 @@ themselves. For custom handling, read `primer:payment-failure`: `error` carries 
 `primer:state-change` is initialisation only: `INVALID_CLIENT_TOKEN` (mint a new one) or
 `INITIALIZATION_ERROR`.
 
+A shopper who closes the 3DS challenge produces `code: 'PAYMENT_CANCELLED'` with `origin: 'user'` —
+not an error to show. Closing the PayPal popup, or cancelling a PayPal App Switch, fires
+`primer:payment-cancel` and no failure since 1.19.0 (1.13.0 to 1.18.x failed it with
+`PAYMENT_CANCELLED` too). `primer:dialog-open` and `primer:dialog-close` fire
+for the SDK's own dialogs too (3DS challenge, popup and redirect), with the close event after the
+flow has ended.
+
 Content slotted into `checkout-error` on `<primer-main>` replaces the initialisation error screen.
 The slot is `checkout-error`, not `checkout-failure`, and it does **not** show payment failures.
 
@@ -321,8 +407,9 @@ loads — the SDK ships that CSS and its own spinner; `loader-disabled` turns th
 
 **No payment methods, or one is missing.** Dashboard configuration and the client session decide
 first. Then: filtered out by `enabledPaymentMethods`? A redirect method with no
-`options.redirect.returnUrl`? A `<primer-payment-method type="…">` naming a method this session did
-not return, which renders nothing? Each of these logs a `[PRIMER]` console warning.
+`options.redirect.returnUrl`? `STRIPE_ACH` without `stripe.publishableKey` and `stripe.mandateData`?
+A `<primer-payment-method type="…">` naming a method this session did not return, which renders
+nothing? Each of these logs a `[PRIMER]` console warning.
 
 **Submit does nothing.** With `submitButton.useBuiltInButton: false` you own submission: dispatch
 `primer:card-submit` on `document` with `bubbles` and `composed`.
@@ -335,6 +422,13 @@ stable reference or every render re-initialises the checkout.
 
 **Saved cards missing.** The client session needs a `customerId`, plus `vaultOnSuccess` to store new
 ones.
+
+**Card form never takes focus.** `cardForm.focus()` before the hosted inputs load is a no-op. Call
+it from `primer:card-form-ready`, or check `cardForm.ready` first.
+
+**A Primer element outside the checkout renders nothing.** Move it inside `<primer-checkout>`. If a
+portal put it there on purpose, give `<primer-checkout>` an `id` and wrap the content in
+`<primer-provider checkout-id="…">` naming it.
 
 **JSX type errors.** Augment the JSX namespace with `CustomElements` — React 18 and 19 want it in
 different places: [`references/react-patterns.md`](references/react-patterns.md#jsx-typing).
@@ -350,6 +444,7 @@ different places: [`references/react-patterns.md`](references/react-patterns.md#
 7. Set `redirect.returnUrl` whenever a redirect method may be enabled.
 8. Prefer the events over the deprecated `primer:ready` callbacks.
 9. In React, `options` must be a module constant or `useMemo`'d.
+10. Focus the card form from `primer:card-form-ready`; earlier calls to `focus()` do nothing.
 
 ## Old patterns
 
@@ -360,8 +455,12 @@ different places: [`references/react-patterns.md`](references/react-patterns.md#
   package. Replaced by `<primer-checkout>` plus the events in
   [Handle the outcome](#handle-the-outcome);
   [step-by-step migration](references/react-patterns.md#migrating-off-the-drop-in)
-- **`sdkCore` and `options.stripe`** — the legacy headless engine, gone.
-  [What replaced them](references/component-reference.md#removed-options-and-renamed-callbacks)
+- **`sdkCore`** — the legacy headless engine, gone.
+  [What replaced it](references/component-reference.md#removed-options-and-renamed-callbacks).
+  `options.stripe` is **not** legacy: it was removed with `sdkCore` and came back in 1.15.0 for ACH
+  via Stripe
+- **`shippingMethodsUrl`** — the server-to-server Express Checkout shipping flow, removed in 1.10.2;
+  shipping is resolved only through the two shipping events
 - **Pre-1.0 callback and event names** —
   [rename table](references/component-reference.md#removed-options-and-renamed-callbacks)
 

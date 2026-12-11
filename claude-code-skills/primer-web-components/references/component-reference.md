@@ -67,16 +67,139 @@ handled; adding your own `:not(:defined)` rules hides the SDK's loader too.
 No attributes. Must be slotted as `<primer-main slot="main">`. Renders exactly one of its three
 slots depending on state — see [Slots](#slots).
 
+### `<primer-provider>`
+
+| Attribute     | Meaning                                                                    |
+| ------------- | -------------------------------------------------------------------------- |
+| `checkout-id` | The `id` attribute of the `<primer-checkout>` whose context it re-provides |
+
+Advanced, and only for content a framework portals out of the checkout's subtree (a React portal
+into `document.body`, for example). Context only travels down the DOM, so a Primer element rendered
+outside `<primer-checkout>` renders nothing and logs
+`<primer-…> is rendered outside <primer-checkout> and cannot reach its context`. The ordinary fix is
+to render it inside the checkout; when the portal is deliberate, wrap the portalled subtree in
+`<primer-provider checkout-id="…">`. It renders nothing while the session is loading, has failed
+to initialise or has completed, so its content can never start a second payment.
+
+The provider finds the checkout by its `id`, so the `<primer-checkout>` must carry an `id`
+attribute; the element has none by default. A missing `checkout-id`, or one that matches no
+`<primer-checkout>`, logs an error and renders nothing.
+
+```html
+<primer-checkout
+  id="checkout"
+  client-token="your-client-token"
+></primer-checkout>
+
+<!-- elsewhere in the DOM, e.g. a portal target -->
+<primer-provider checkout-id="checkout">
+  <primer-payment-method type="PAYMENT_CARD"></primer-payment-method>
+</primer-provider>
+```
+
 ### `<primer-payment-method>`
 
-| Attribute  | Meaning                                                                  |
-| ---------- | ------------------------------------------------------------------------ |
-| `type`     | A `PaymentMethodType` string, e.g. `PAYMENT_CARD`, `PAYPAL`, `APPLE_PAY` |
-| `disabled` | Boolean                                                                  |
+| Attribute       | Meaning                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------- |
+| `type`          | A `PaymentMethodType` string, e.g. `PAYMENT_CARD`, `PAYPAL`, `APPLE_PAY`                |
+| `disabled`      | Boolean                                                                                 |
+| `option`        | 1.21.0. One PayPal funding source or Klarna payment category; other methods ignore it   |
+| `custom-button` | 1.21.0. Boolean. Renders the element's children in place of the SDK's button; see below |
 
 It looks `type` up in the payment methods the client session returned and renders the matching
 component (card form, native wallet button, Klarna, QR code, BLIK, MB WAY, redirect or
 backend-driven). **When `type` is not in that list it renders nothing and reports nothing.**
+
+#### `option`
+
+Without `option`, one element renders every eligible PayPal button, or the Klarna accordion with its
+category selection. With it, PayPal renders that funding source's button only (`paypal`, `paylater`,
+`venmo`, `card`, …) and Klarna renders that category's widget and a pay button inline, with no
+accordion (`pay_now`, `pay_later`, `pay_over_time`).
+
+The options a session offers are on the PayPal and Klarna entries of `primer:methods-update`, as
+`options: { id, label? }[]`. `id` is the value `option` takes; `label` is set for Klarna categories.
+No other method has the property. The event fires again when a Klarna session refresh changes the
+categories, for example after a declined payment, so derive your layout from the latest event:
+
+```javascript
+checkout.addEventListener('primer:methods-update', (event) => {
+  const klarna = event.detail.find((method) => method.type === 'KLARNA');
+  const available = klarna?.options.map((option) => option.id) ?? [];
+  document.getElementById('klarna-pay-later').hidden =
+    !available.includes('pay_later');
+});
+```
+
+An element whose `option` the session does not offer renders nothing and logs a console warning.
+
+#### Custom button
+
+```html
+<primer-payment-method type="ADYEN_BLIK" custom-button>
+  <div class="my-row">
+    <button onclick="showDetails()">Details</button>
+    <button data-trigger>Pay with BLIK</button>
+  </div>
+</primer-payment-method>
+```
+
+| Payment method                                                      | What your button does                                        |
+| ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Redirect methods (e.g. `ADYEN_IDEAL`), `STRIPE_ACH`                 | Starts the payment                                           |
+| `ADYEN_BLIK`, `ADYEN_MBWAY`, QR code methods, `ADYEN_KLARNA`        | Opens and closes the payment method                          |
+| `KLARNA`                                                            | Opens and closes it; with `option`, starts the payment       |
+| `PAYMENT_CARD`, `APPLE_PAY`, `GOOGLE_PAY`, `PAYPAL`, backend-driven | **Attribute ignored**: the SDK's UI renders, children do not |
+
+- The trigger is the `<button>` or `<primer-payment-method-button>` marked `data-trigger`, or the
+  first one in the content when none is marked, at any depth.
+- The SDK sets `disabled` on the trigger while the method cannot be used (including while a payment
+  is processing) and restores your own value afterwards. It sets `aria-busy` while loading or
+  processing and `aria-expanded` when the trigger opens and closes the method. Style those states
+  from the attributes; do not manage them yourself.
+- A `<button>` without a `type` gets `type="button"`, so it does not submit a surrounding form.
+- Content with no button logs `custom-button: the content has no button to start the payment` and
+  nothing starts the payment. `custom-button` with no children renders no button.
+- Children without `custom-button` are not shown, and the SDK logs
+  `<primer-payment-method>: its children are ignored without the custom-button attribute`.
+- Add the content together with the element, so the SDK finds the trigger on the first render.
+
+**Klarna with `option` and `custom-button`:** mark a child `data-klarna-widget` and the SDK renders
+that category's widget into it; without one the widget renders above your content.
+
+```html
+<primer-payment-method type="KLARNA" option="pay_later" custom-button>
+  <div data-klarna-widget></div>
+  <button>Pay later with Klarna</button>
+</primer-payment-method>
+```
+
+#### `<primer-payment-method-button>`
+
+The SDK's own button for a method. Use it as the custom button to keep the SDK's look and change
+parts of it; on its own it does not start a payment. It takes `type` (the same value as its parent)
+and renders nothing when that method is not available.
+
+```html
+<primer-payment-method type="ADYEN_IDEAL" custom-button>
+  <primer-payment-method-button
+    type="ADYEN_IDEAL"
+    text="Pay by bank"
+    background-color="#1a1a2e"
+    icon-position="end"
+  ></primer-payment-method-button>
+</primer-payment-method>
+```
+
+| Attribute (1.21.0) | Effect                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `background-color` | A `#rrggbb` value also switches the text to black or white. Empty: the theme's default |
+| `icon-url`         | Empty: no icon                                                                         |
+| `icon-position`    | `start` or `end`; anything other than `end` is `start`                                 |
+| `text`             | Empty: icon-only button                                                                |
+| `loading`          | Spinner, clicks blocked. As a trigger the SDK sets it while loading or processing      |
+
+An attribute left unset keeps the value from the payment method's configuration.
 
 ### `<primer-payment-method-container>`
 
@@ -121,18 +244,31 @@ leave the slot empty and it renders card number, expiry, CVV (and cardholder nam
 </primer-card-form>
 ```
 
-| Element                           | Attributes                                                       |
-| --------------------------------- | ---------------------------------------------------------------- |
-| `<primer-input-card-number>`      | `label`, `placeholder`, `aria-label`                             |
-| `<primer-input-card-expiry>`      | `label`, `placeholder`, `aria-label`                             |
-| `<primer-input-cvv>`              | `label`, `placeholder`, `aria-label`                             |
-| `<primer-input-card-holder-name>` | `label`, `placeholder`, `aria-label`                             |
-| `<primer-card-form-submit>`       | `buttonText`, `variant`, `disabled`                              |
-| `<primer-card-network-selector>`  | none — rendered inside the card number field for co-badged cards |
+| Element                           | Attributes                                                        |
+| --------------------------------- | ----------------------------------------------------------------- |
+| `<primer-input-card-number>`      | `label`, `placeholder`, `aria-label`, `network-selector-position` |
+| `<primer-input-card-expiry>`      | `label`, `placeholder`, `aria-label`                              |
+| `<primer-input-cvv>`              | `label`, `placeholder`, `aria-label`                              |
+| `<primer-input-card-holder-name>` | `label`, `placeholder`, `aria-label`                              |
+| `<primer-card-form-submit>`       | `buttonText`, `variant`, `disabled`                               |
+| `<primer-card-network-selector>`  | none — rendered inside the card number field for co-badged cards  |
 
 Card number, expiry and CVV are hosted iframes; cardholder name is a normal input, which is why
 `primerJS.setCardholderName(name)` can prefill it (after the inputs have rendered — earlier calls
 warn and no-op) and `options.card.cardholderName.defaultValue` can too.
+
+`network-selector-position` (`left` | `right`) overrides `options.card.networkSelectorPosition` for
+that input.
+
+`<primer-card-form>` also exposes, as properties: `ready` (true once the SDK has loaded and every
+card input, slotted or default, has rendered its hosted iframe or input), `cardNumber`,
+`cardExpiry`, `cvv` and `cardholderName` (the rendered input elements, or `null`), and `focus()`,
+which focuses the first field in render order — the card number by default, or whichever field is
+first in a custom layout, including your own input slotted above the card inputs. Each card input
+has `ready` and `focus()` too. `focus()` on a form that is not visible or not yet ready does
+nothing; `primer:card-form-ready` is the signal to wait for. A hosted input rendered a second time
+(a card form hidden and shown again) reports ready only after its iframe has reloaded. The SDK never
+focuses the form on its own.
 
 ## Base UI components
 
@@ -183,9 +319,10 @@ warn and no-op) and `options.card.cardholderName.defaultValue` can too.
 Payment-method components you can also place directly: `<primer-klarna>`, `<primer-adyen-klarna>`,
 `<primer-adyen-mbway>`, `<primer-blik>`, `<primer-qrcode>`, `<primer-redirect-payment>`,
 `<primer-backend-driven>`, `<primer-native-payment>` (Apple Pay / Google Pay),
-`<primer-payment-method-accordion>`, `<primer-payment-method-button>`. Each takes a `paymentMethod`
-property from `primer:methods-update` or `primerJS.getPaymentMethods()`, plus `disabled`. Prefer
+`<primer-payment-method-accordion>`. Each takes a `paymentMethod` property from
+`primer:methods-update` or `primerJS.getPaymentMethods()`, plus `disabled`. Prefer
 `<primer-payment-method type="…">`, which picks the right one for you.
+[`<primer-payment-method-button>`](#primer-payment-method-button) takes `type` instead.
 
 ## Slots
 
@@ -212,30 +349,32 @@ listen on the element, an ancestor, or `document`. `event.detail` is fully typed
 reference is typed `PrimerCheckoutComponent` — the class declares `addEventListener` overloads over
 the whole event map.
 
-| Event                                        | `detail`                                                                          |
-| -------------------------------------------- | --------------------------------------------------------------------------------- |
-| `primer:ready`                               | the `PrimerJS` instance                                                           |
-| `primer:state-change`                        | `{ isLoading, isProcessing, isSuccessful, primerJsError, paymentFailure }`        |
-| `primer:methods-update`                      | `InitializedPaymentMethod[]` — **the array is the detail**                        |
-| `primer:payment-start`                       | `{ paymentMethodType, continuePaymentCreation, abortPaymentCreation, timestamp }` |
-| `primer:payment-success`                     | `{ payment, paymentMethodType?, timestamp }`                                      |
-| `primer:payment-failure`                     | `{ error, payment?, paymentMethodType?, timestamp }`                              |
-| `primer:payment-cancel`                      | `{ payment?, paymentMethodType, timestamp }`                                      |
-| `primer:payment-approval-required`           | `PaymentApprovalRequiredData & { timestamp }` — MANUAL flow                       |
-| `primer:vault-methods-update`                | `{ vaultedPayments, cvvRecapture, timestamp }`                                    |
-| `primer:vault-selection-change`              | `{ paymentMethodId, timestamp }`                                                  |
-| `primer:vault-submit`                        | `{ source? }` — dispatch to submit the selected saved payment method              |
-| `primer:card-submit`                         | `{ source? }` — dispatch to submit the card form                                  |
-| `primer:card-success`                        | `{ result }` — `result` is `{ success?, token?, paymentId?, analyticsId?, … }`    |
-| `primer:card-error`                          | `{ errors }` — each `{ field?, name, error, message }`                            |
-| `primer:card-network-change`                 | `{ detectedCardNetwork, selectableCardNetworks, isLoading }` **or `null`**        |
-| `primer:bin-data-available`                  | BIN metadata for the entered card                                                 |
-| `primer:bin-data-loading-change`             | `{ loading }`                                                                     |
-| `primer:shipping-address-change`             | `{ paymentMethodType, shippingAddress, setShippingOptions, timestamp }`           |
-| `primer:shipping-option-change`              | `{ paymentMethodType, selectedShippingOption, continue, timestamp }`              |
-| `primer:show-other-payments-toggle`          | `{ action?, source? }` — dispatch to expand/collapse                              |
-| `primer:show-other-payments-toggled`         | `{ expanded }`                                                                    |
-| `primer:dialog-open` / `primer:dialog-close` | no detail                                                                         |
+| Event                                        | `detail`                                                                            |
+| -------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `primer:ready`                               | the `PrimerJS` instance                                                             |
+| `primer:state-change`                        | `{ isLoading, isProcessing, isSuccessful, primerJsError, paymentFailure }`          |
+| `primer:methods-update`                      | `InitializedPaymentMethod[]` — **the array is the detail**; can fire more than once |
+| `primer:payment-start`                       | `{ paymentMethodType, continuePaymentCreation, abortPaymentCreation, timestamp }`   |
+| `primer:payment-success`                     | `{ payment, paymentMethodType?, timestamp }`                                        |
+| `primer:payment-success-external`            | `{ paymentAttemptId, paymentMethodType?, timestamp }` — MANUAL, settled externally  |
+| `primer:payment-failure`                     | `{ error, payment?, paymentMethodType?, timestamp }`                                |
+| `primer:payment-cancel`                      | `{ payment?, paymentMethodType, timestamp }`                                        |
+| `primer:payment-approval-required`           | `PaymentApprovalRequiredData & { timestamp }` — MANUAL flow                         |
+| `primer:vault-methods-update`                | `{ vaultedPayments, cvvRecapture, timestamp }`                                      |
+| `primer:vault-selection-change`              | `{ paymentMethodId, timestamp }`                                                    |
+| `primer:vault-submit`                        | `{ source? }` — dispatch to submit the selected saved payment method                |
+| `primer:card-form-ready`                     | `{ cardForm }` — the `<primer-card-form>`, once every hosted input has loaded       |
+| `primer:card-submit`                         | `{ source? }` — dispatch to submit the card form                                    |
+| `primer:card-success`                        | `{ result }` — `result` is `{ success?, token?, paymentId?, analyticsId?, … }`      |
+| `primer:card-error`                          | `{ errors }` — each `{ field?, name, error, message }`                              |
+| `primer:card-network-change`                 | `{ detectedCardNetwork, selectableCardNetworks, isLoading }` **or `null`**          |
+| `primer:bin-data-available`                  | BIN metadata for the entered card                                                   |
+| `primer:bin-data-loading-change`             | `{ loading }`                                                                       |
+| `primer:shipping-address-change`             | `{ paymentMethodType, shippingAddress, setShippingOptions, timestamp }`             |
+| `primer:shipping-option-change`              | `{ paymentMethodType, selectedShippingOption, continue, timestamp }`                |
+| `primer:show-other-payments-toggle`          | `{ action?, source? }` — dispatch to expand/collapse                                |
+| `primer:show-other-payments-toggled`         | `{ expanded }`                                                                      |
+| `primer:dialog-open` / `primer:dialog-close` | no detail — the SDK's own dialogs (3DS challenge, popup, redirect) fire both        |
 
 **`timestamp` is Unix seconds on every event** (`Math.floor(Date.now() / 1000)`). `new Date(timestamp)`
 gives you January 1970; multiply by 1000.
@@ -260,17 +399,19 @@ unhandled and continues on its own. See
 
 `PrimerJS` — everything on it that is not marked internal:
 
-| Member                                                                                                 | Notes                                                                                         |
-| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `vault.startPayment(id, { cvv? })`                                                                     | start a payment with a saved payment method                                                   |
-| `vault.delete(id)`                                                                                     | delete a saved payment method                                                                 |
-| `vault.createCvvInput(options)`                                                                        | mount a CVV recapture field                                                                   |
-| `refreshSession()`                                                                                     | refetch the client session. **No-op while a payment is in flight**, with a `[PRIMER]` warning |
-| `getPaymentMethods()`                                                                                  | the cached `InitializedPaymentMethod[]`                                                       |
-| `setCardholderName(name)`                                                                              | prefill; must run after the hosted inputs render                                              |
-| `resumeAppSwitch(orderId)` / `cancelAppSwitch()`                                                       | PayPal App Switch return from a native host app                                               |
-| `createCvvInput`, `startVaultPayment`                                                                  | **deprecated** — use the `vault` namespace                                                    |
-| `onPaymentStart`, `onPaymentPrepare`, `onPaymentSuccess`, `onPaymentFailure`, `onVaultedMethodsUpdate` | **deprecated** — use the matching `primer:*` event                                            |
+| Member                                                                                                 | Notes                                                                                                |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `vault.startPayment(id, { cvv? })`                                                                     | start a payment with a saved payment method                                                          |
+| `vault.delete(id)`                                                                                     | delete a saved payment method                                                                        |
+| `vault.createCvvInput(options)`                                                                        | mount a CVV recapture field                                                                          |
+| `vault.select(id \| null)`                                                                             | select a saved method as if clicked, or clear; fires `primer:vault-selection-change`                 |
+| `cardForm`                                                                                             | the rendered `<primer-card-form>`, or `undefined`; see [Card form components](#card-form-components) |
+| `refreshSession()`                                                                                     | refetch the client session. **No-op while a payment is in flight**, with a `[PRIMER]` warning        |
+| `getPaymentMethods()`                                                                                  | the cached `InitializedPaymentMethod[]`                                                              |
+| `setCardholderName(name)`                                                                              | prefill; must run after the hosted inputs render                                                     |
+| `resumeAppSwitch(orderId)` / `cancelAppSwitch()`                                                       | PayPal App Switch return from a native host app                                                      |
+| `createCvvInput`, `startVaultPayment`                                                                  | **deprecated** — use the `vault` namespace                                                           |
+| `onPaymentStart`, `onPaymentPrepare`, `onPaymentSuccess`, `onPaymentFailure`, `onVaultedMethodsUpdate` | **deprecated** — use the matching `primer:*` event                                                   |
 
 ## Payment summary shape
 
@@ -323,7 +464,9 @@ const method = vaultedPayments.find((m) => m.id === yourSelectedId);
 
 Only `PAYMENT_CARD`, `PAYPAL`, `KLARNA` and `STRIPE_ACH` instruments are returned; other stored
 types are filtered out before you see them, as are cards whose network is excluded by the client
-session's `orderedAllowedCardNetworks`.
+session's `orderedAllowedCardNetworks`. `cvvRecapture` applies to saved cards only. A Stripe ACH
+bank account is vaulted when the client session sets `paymentMethod.vaultOnAgreement`, pays from
+the vault without linking again, and shows with a bank icon.
 
 ## Error shape
 
@@ -343,6 +486,13 @@ integration errors and a nested `error` cause.
 Initialisation codes on `primerJsError`: `INVALID_CLIENT_TOKEN` (malformed, expired or rejected —
 mint a new one) and `INITIALIZATION_ERROR` (anything else, e.g. the configuration failed to load).
 
+Payment failure codes worth matching on: `PAYMENT_CANCELLED` with `origin: 'user'` when the shopper
+closes a processor 3DS challenge (`PAYMENT_FAILED` / `UNKNOWN_ERROR` before 1.13.0). A closed PayPal
+popup or cancelled App Switch failed the same way from 1.13.0 to 1.18.x; since 1.19.0 it fires
+`primer:payment-cancel` and no failure. `PAYMENT_CREATION_ABORTED` after your own `abortPaymentCreation()`;
+`IDEMPOTENCY_KEY_ALREADY_EXISTS` when a key you supplied collides, in which case the detail's
+`payment` is the payment that already exists under the key (when the backend returned its id).
+
 ## SDK options
 
 `PrimerCheckoutOptions`. Defaults below are the SDK's, read from the type's `@default` tags and the
@@ -360,6 +510,9 @@ shipped implementation.
 | `card.cardholderName.visible`      | `boolean`                                  | `true`                                             |                                                                                                                                                                                                            |
 | `card.cardholderName.placeholder`  | `string`                                   | unset                                              |                                                                                                                                                                                                            |
 | `card.cardholderName.defaultValue` | `string`                                   | unset                                              | Applied during iframe init; the shopper can edit it                                                                                                                                                        |
+| `card.networkSelectorPosition`     | `'left' \| 'right'`                        | `'right'`                                          | Side of the card number input the network icon / co-badged picker sits on                                                                                                                                  |
+| `stripe.publishableKey`            | `string`                                   | unset                                              | Required for `STRIPE_ACH`; see [`options.stripe`](#optionsstripe)                                                                                                                                          |
+| `stripe.mandateData`               | `{ fullMandateText } \| { merchantName }`  | unset                                              | Required for `STRIPE_ACH`: the full mandate text, or the merchant name for the default text                                                                                                                |
 | `vault.enabled`                    | `boolean`                                  | —                                                  | **Required when `vault` is present**                                                                                                                                                                       |
 | `vault.showEmptyState`             | `boolean`                                  | `false`                                            | Show the vault section when nothing is saved                                                                                                                                                               |
 | `vault.headless`                   | `boolean`                                  | `false`                                            | Vault works, no vault UI renders                                                                                                                                                                           |
@@ -367,6 +520,7 @@ shipped implementation.
 | `submitButton.amountVisible`       | `boolean`                                  | `false`                                            | e.g. "Pay $12.34"                                                                                                                                                                                          |
 | `submitButton.useBuiltInButton`    | `boolean`                                  | `true`                                             | `false` renders no button; dispatch `primer:card-submit` yourself                                                                                                                                          |
 | `giftCard`                         | `{ logoSrc, background, logoAlt?, text? }` | unset                                              |                                                                                                                                                                                                            |
+| `appearanceMode`                   | `'SYSTEM' \| 'LIGHT' \| 'DARK'`            | `'LIGHT'`                                          | Added in 1.19.0. `SYSTEM` follows the browser's colour scheme, also when it changes while the checkout is open; see [dark mode](#css-custom-properties)                                                    |
 
 Callbacks also live on `options`: `onAvailablePaymentMethodsLoad`, `onAvailablePaymentMethodsRefresh`,
 `onClientSessionUpdate`, `onPaymentApprovalRequired`, `onCheckoutResume`, `onShippingAddressChange`,
@@ -388,8 +542,12 @@ used to exist, see below.
 `sdkCore` selected a legacy headless engine alongside SDK Core. That engine was **removed in
 1.6.0**: the option is not in `PrimerCheckoutOptions` (so an object literal carrying it is a type
 error) and the runtime never reads it. Delete it — every payment method now runs on the one engine,
-and there is nothing to opt into. `options.stripe` (`mandateData`, `publishableKey`) went with it;
-Stripe ACH is configured in the Dashboard.
+and there is nothing to opt into. `options.stripe` went with it and **came back in 1.15.0**, when
+ACH via Stripe was added to this engine — see [`options.stripe`](#optionsstripe).
+
+The server-to-server Express Checkout shipping flow (a `SHIPPING` checkout module with
+`shippingMethodsUrl`) was removed in 1.10.2. Apple Pay and Google Pay resolve shipping only through
+`primer:shipping-address-change` and `primer:shipping-option-change`.
 
 | Old name                                                                                                                          | Use instead                                                                  |
 | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -509,7 +667,30 @@ documentation rather than Primer's.
 | `adyenKlarna.buttonOptions.text`     | `string`                                          |
 
 Klarna and Adyen Klarna are different payment methods with different types (`KLARNA`,
-`ADYEN_KLARNA`) and different option keys. Configuring one does nothing for the other.
+`ADYEN_KLARNA`) and different option keys. Configuring one does nothing for the other. Klarna sends
+an idempotency key of its own unless `primer:payment-start` supplied one, so a re-clicked Klarna
+attempt resolves to the payment already created instead of failing or duplicating.
+
+### `options.stripe`
+
+```javascript
+checkout.options = {
+  stripe: {
+    publishableKey: 'pk_live_…',
+    mandateData: { merchantName: 'Your Shop' }, // or { fullMandateText: '…' }
+  },
+};
+```
+
+Both keys are required for `STRIPE_ACH`; with either missing the method is not available and the
+SDK warns:
+
+```
+STRIPE_ACH requires `stripe.publishableKey` in the SDK options.
+STRIPE_ACH requires `stripe.mandateData.fullMandateText` or `stripe.mandateData.merchantName` in the SDK options.
+```
+
+The two `mandateData` forms are mutually exclusive in the type.
 
 ## CSS custom properties
 
@@ -517,11 +698,17 @@ Set them on `:root` or `primer-checkout`; they pierce the shadow DOM. `loadPrime
 light palette on `:root, primer-checkout` and the dark palette on `primer-checkout.primer-dark-theme`
 (also `primer-dialog` and `primer-portal-dialog`).
 
-**Dark mode** is a class on the element, not a set of tokens you write:
+**Dark mode** is an option, not a set of tokens you write:
 
 ```javascript
-checkout.classList.add('primer-dark-theme');
+checkout.options = { ...checkout.options, appearanceMode: 'SYSTEM' }; // or 'DARK'; 'LIGHT' is the default
 ```
+
+The option (1.19.0) adds and removes the `primer-dark-theme` class on `<primer-checkout>` for you.
+Adding the class yourself still works, is the only way before 1.19.0, and is never removed by the
+SDK. Since 1.20.0 the dark palette carries colours only, so radius, spacing, size and typography
+tokens you set apply in both modes; before that the dark block re-declared them and outranked your
+rule. `injectDarkTheme()` also injects the light theme it builds on.
 
 There is no `primer-light-theme` class — light is the default palette. Re-declaring the dark tokens
 by hand is unnecessary and easy to get wrong: the grey ramp is `--primer-color-gray-000`, `-100`,
@@ -538,6 +725,13 @@ not exist and resolves to nothing.
 | `--primer-radius-base`      | `4px`                                 |
 | `--primer-radius-button`    | falls back to `--primer-radius-small` |
 | `--primer-typography-brand` | the system font stack                 |
+
+`--primer-color-text-outlined-default` (added in 1.10.0, default `var(--primer-color-text-primary)`)
+colours input text, the hosted card fields included, separately from the sheet.
+
+`--primer-color-on-brand` (added in 1.20.0, default `var(--primer-color-background-primary)`)
+colours what sits on a brand-filled surface: the primary button label and its loading spinner. Set
+it when your brand colour is light enough to make the default label unreadable.
 
 Other families, each with `small` / `medium` / `large` steps: `--primer-color-text-*`,
 `--primer-color-background-{outlined,transparent}-*`, `--primer-color-border-*`,
@@ -570,7 +764,9 @@ Exported as **types only**: `PrimerCheckoutOptions`, `PaymentMethodType`,
 `SpecializedPaymentMethodType`, `PaymentSummary`, `PaymentSuccessData`, `PaymentFailureData`,
 `PaymentFailureError`, `SdkError`, `SdkErrorOrigin`, `SdkState`, `VaultedPaymentMethodSummary` and
 its four variants, `InitializedPaymentMethod`, `PrimerEvents`, `InputValidationError`,
-`CardNetwork`, `CardNetworksContextType`, `LocaleCode`, `PrepareHandler`, `VaultAPI`.
+`CardNetwork`, `CardNetworksContextType`, `CardNetworkSelectorPosition`, `LocaleCode`,
+`PrepareHandler`, `VaultAPI`, `PaymentApprovalRequiredData`,
+`CardFormReadyPayload`.
 
 `PaymentMethodType` is a union of string literals — `'PAYMENT_CARD'`, `'PAYPAL'`, `'APPLE_PAY'`,
 `'GOOGLE_PAY'`, `'KLARNA'`, `'ADYEN_KLARNA'`, `'STRIPE_ACH'`, `'ADYEN_BLIK'` and the rest of the

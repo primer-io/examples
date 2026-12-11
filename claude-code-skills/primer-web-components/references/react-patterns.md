@@ -391,8 +391,8 @@ The drop-in is a **different package**, `@primer-io/checkout-web`, driven by
 `Primer.showUniversalCheckout(clientToken, options)` against a container div. There is no upgrade
 path inside that package: you remove it and render the element instead.
 
-1. `npm uninstall @primer-io/checkout-web`, then install `@primer-io/primer-js` at the version in
-   [Install and initialise](../SKILL.md#install-and-initialise). Nothing in the new package imports
+1. `npm uninstall @primer-io/checkout-web`, then `npm install @primer-io/primer-js@1`
+   ([Install and initialise](../SKILL.md#install-and-initialise)). Nothing in the new package imports
    the old one, and leaving both installed ships two SDKs.
 2. Delete the container div, the `showUniversalCheckout` call and any `teardown()` bookkeeping —
    the element's own lifecycle replaces all of it, so the init-guard refs a drop-in integration
@@ -411,8 +411,7 @@ path inside that package: you remove it and render the element instead.
 | `Primer.showUniversalCheckout` return value   | the `primer:ready` detail, or `checkout.primerJS`                                                                  |
 
 5. Re-check every option name. The two packages do not share an options type, and the removed
-   `sdkCore` and `stripe` keys came from this era — see
-   [Old patterns](../SKILL.md#old-patterns).
+   `sdkCore` key came from this era — see [Old patterns](../SKILL.md#old-patterns).
 
 A React wrapper hook around `showUniversalCheckout` (the `usePrimerDropIn` shape, with
 `primerInstanceRef`, `isInitializingRef` and `resetPrimerInstance`) has no equivalent here and
